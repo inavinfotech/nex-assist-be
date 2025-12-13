@@ -1,8 +1,28 @@
 import uuid
 from app.database_tenant import get_tenant_db
 from app.models_tenant import Session, Message
+from sqlalchemy.orm import Session as DBSession
+from app.services.ai_service import generate_ai_reply
 
-def handle_chat(company_id: int, user_message: str, session_id: str | None):
+def get_session_messages(
+    tenant_db: DBSession,
+    session_id: str,
+    limit: int = 10
+):
+    rows = (
+        tenant_db.query(Message)
+        .filter(Message.session_id == session_id)
+        .order_by(Message.created_at.asc())
+        .limit(limit)
+        .all()
+    )
+
+    return [
+        {"role": "assistant" if m.sender == "bot" else "user", "content": m.message}
+        for m in rows
+    ]
+
+def handle_chat(company_id, chatbot_id, message, session_id):
     tenant_db = get_tenant_db(company_id)
 
     if not session_id:
@@ -10,21 +30,20 @@ def handle_chat(company_id: int, user_message: str, session_id: str | None):
         tenant_db.add(Session(id=session_id))
         tenant_db.commit()
 
-    tenant_db.add(Message(
-        session_id=session_id,
-        sender="user",
-        message=user_message
-    ))
+    history = get_session_messages(tenant_db, session_id)
 
-    bot_reply = "Thanks! Your message has been received."
+    system_prompt = (
+        tenant_db.query(Chatbot.system_prompt)
+        if False else "You are a helpful support assistant."
+    )
 
-    tenant_db.add(Message(
-        session_id=session_id,
-        sender="bot",
-        message=bot_reply
-    ))
+    ai_reply = generate_ai_reply(system_prompt, history + [
+        {"role": "user", "content": message}
+    ])
 
+    tenant_db.add(Message(session_id=session_id, sender="user", message=message))
+    tenant_db.add(Message(session_id=session_id, sender="bot", message=ai_reply))
     tenant_db.commit()
     tenant_db.close()
 
-    return bot_reply, session_id
+    return ai_reply, session_id

@@ -34,9 +34,11 @@ def chat(
 
     reply, session_id = handle_chat(
         company_id=company_id,
-        user_message=data.message,
+        chatbot_id=api_key.chatbot.id,
+        message=data.message,
         session_id=data.session_id
     )
+
 
     return {
         "reply": reply,
