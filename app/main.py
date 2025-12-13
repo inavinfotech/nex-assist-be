@@ -3,12 +3,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.database import engine
 from app import models
 from app.routers import auth
+from app.routers import chat
 
 models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="NexaBot SaaS API")
 
 app.include_router(auth.router)
+app.include_router(chat.router)
 
 app.add_middleware(
     CORSMiddleware,
