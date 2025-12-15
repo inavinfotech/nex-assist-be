@@ -31,10 +31,12 @@ def chat(
         raise HTTPException(status_code=401, detail="Invalid API key")
 
     company_id = api_key.chatbot.company_id
+    system_prompt = api_key.chatbot.system_prompt
 
     reply, session_id = handle_chat(
         company_id=company_id,
         chatbot_id=api_key.chatbot.id,
+        system_prompt=system_prompt,
         message=data.message,
         session_id=data.session_id
     )
