@@ -1,26 +1,36 @@
-from openai import OpenAI
-from typing import List
+from openai import OpenAI, APIConnectionError, RateLimitError
 import os
-
-api_key = os.getenv("OPENAI_API_KEY")
-
-if not api_key:
-    raise RuntimeError("OPENAI_API_KEY not set in environment")
 
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
-def generate_ai_reply(
-    system_prompt: str,
-    messages: List[dict]
-) -> str:
-    response = client.chat.completions.create(
-        model="gpt-4.1-mini",
-        messages=[
-            {"role": "system", "content": system_prompt},
-            *messages
-        ],
-        max_tokens=300,
-        temperature=0.4
-    )
+def generate_ai_reply(system_prompt, messages):
+    try:
+        response = client.chat.completions.create(
+            model="gpt-4.1-mini",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                *messages
+            ],
+            timeout=15
+        )
 
-    return response.choices[0].message.content
+        return response.choices[0].message.content.strip()
+
+    except APIConnectionError:
+        return (
+            "I'm having trouble connecting right now. "
+            "Please try again in a moment."
+        )
+
+    except RateLimitError:
+        return (
+            "I'm receiving too many requests at the moment. "
+            "Please wait a bit and try again."
+        )
+
+    except Exception as e:
+        print(e)
+        return (
+            "Something went wrong while processing your request. "
+            "Please try again."
+        )

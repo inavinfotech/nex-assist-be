@@ -8,7 +8,7 @@ from app.services.ai_service import generate_ai_reply
 def get_session_messages(
     tenant_db: DBSession,
     session_id: str,
-    limit: int = 10
+    limit: int = 1000
 ):
     rows = (
         tenant_db.query(Message)
@@ -45,7 +45,7 @@ def handle_chat(company_id, chatbot_id, system_prompt, message, session_id):
         history = get_session_messages(tenant_db, session_id)
 
         system_prompt = system_prompt or "You are a helpful support assistant."
-
+ 
         ai_reply = generate_ai_reply(
             system_prompt,
             history + [{"role": "user", "content": message}]
