@@ -41,7 +41,10 @@ def signup(data: SignupRequest, db: Session = Depends(get_db)):
     db.add(api_key)
     db.commit()
 
-    token = create_access_token({"company_id": company.id})
+    token = create_access_token({
+        "company_id": company.id,
+        "role": "super_admin" if company.is_super_admin else "company_admin"
+    })
     return {"access_token": token}
 
 @router.post("/login", response_model=TokenResponse)
@@ -50,5 +53,9 @@ def login(data: LoginRequest, db: Session = Depends(get_db)):
     if not company or not verify_password(data.password, company.password_hash):
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
-    token = create_access_token({"company_id": company.id})
+    print((company))
+    token = create_access_token({
+        "company_id": company.id,
+        "role": "super_admin" if company.is_super_admin else "company_admin"
+    })
     return {"access_token": token}

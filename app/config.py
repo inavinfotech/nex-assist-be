@@ -1,5 +1,11 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+SESSION_LIMIT = 10        # messages
+SESSION_WINDOW = 60       # seconds
+
+COMPANY_LIMIT = 200       # messages
+COMPANY_WINDOW = 60       # seconds
+
 class Settings(BaseSettings):
     DATABASE_URL: str
     SECRET_KEY: str
