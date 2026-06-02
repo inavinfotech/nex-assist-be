@@ -60,6 +60,7 @@ class Chatbot(Base):
     company = relationship("Company", back_populates="chatbots")
     api_keys = relationship("APIKey", back_populates="chatbot")
     faqs = relationship("FAQ", back_populates="chatbot", cascade="all, delete-orphan")
+    knowledge_sources = relationship("KnowledgeSource", back_populates="chatbot", cascade="all, delete-orphan")
 
 
 class APIKey(Base):
@@ -82,6 +83,7 @@ class UsageLog(Base):
     session_id = Column(String, nullable=False)
     messages = Column(Integer, default=1)
     latency_ms = Column(Integer)
+    response_type = Column(String, default="standard")  # standard | faq
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
@@ -126,5 +128,34 @@ class SystemSetting(Base):
 
     key = Column(String, primary_key=True)
     value = Column(String, nullable=False)
+
+
+class KnowledgeSource(Base):
+    __tablename__ = "knowledge_sources"
+
+    id = Column(Integer, primary_key=True)
+    chatbot_id = Column(Integer, ForeignKey("chatbots.id", ondelete="CASCADE"), nullable=False)
+
+    # "url" or "file"
+    source_type = Column(String, nullable=False)
+
+    # URL or original filename
+    source_ref = Column(String, nullable=False)
+
+    # Stored file path (for uploads)
+    file_path = Column(String, nullable=True)
+
+    # Processing status: pending | processing | ready | failed
+    status = Column(String, default="pending")
+    error_message = Column(Text, nullable=True)
+
+    # Stats
+    chunk_count = Column(Integer, default=0)
+    char_count = Column(Integer, default=0)
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    chatbot = relationship("Chatbot", back_populates="knowledge_sources")
 
 

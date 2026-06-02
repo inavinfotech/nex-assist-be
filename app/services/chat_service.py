@@ -8,6 +8,7 @@ from app.database_tenant import get_tenant_db
 from app.models_tenant import Session, Message
 from app.services.ai_service import generate_ai_reply
 from app.models import Company, Chatbot, UsageLog
+from app.config import settings
 
 # ===============================
 # GLOBAL RULES
@@ -119,7 +120,7 @@ def handle_chat(
         history = get_session_messages(tenant_db, session_id)
         system_prompt = build_system_prompt(company, chatbot)
 
-        # Check if this matches a custom FAQ
+        # Check if this matches a custom FAQ first (saves embedding costs and latency)
         matched_faq = None
         if chatbot.faqs:
             for faq in chatbot.faqs:
@@ -129,11 +130,30 @@ def handle_chat(
 
         if matched_faq:
             ai_reply = matched_faq.answer
+            response_type = "faq"
         else:
+            response_type = "standard"
+            # --- RAG: Retrieve relevant knowledge ---
+            try:
+                from app.services.rag.vector_store import get_collection, query_knowledge
+                from app.services.rag.embeddings import generate_embedding
+
+                collection = get_collection(chatbot.id)
+                if collection.count() > 0:
+                    query_emb = generate_embedding(message)
+                    chunks = query_knowledge(chatbot.id, query_emb, top_k=settings.RAG_TOP_K)
+                    if chunks:
+                        rag_context = "\n\nKNOWLEDGE BASE (use this information to answer accurately):\n"
+                        rag_context += "\n---\n".join(chunks)
+                        system_prompt += rag_context
+            except Exception:
+                pass  # RAG failure should never block chat
+
             ai_reply = generate_ai_reply(
                 system_prompt,
                 history + [{"role": "user", "content": message}]
             )
+
         latency_ms = int((time.perf_counter() - start_time) * 1000)
         if latency_ms < 1:
             latency_ms = 1
@@ -158,7 +178,8 @@ def handle_chat(
             chatbot_id=chatbot.id,
             session_id=session_id,
             messages=1,
-            latency_ms=latency_ms
+            latency_ms=latency_ms,
+            response_type=response_type
         )
 
         master_db.add(usage)

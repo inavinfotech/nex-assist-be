@@ -23,11 +23,20 @@ from app.routers import (
     admin_usage,
     super_admin,
     billing,
+    admin_knowledge,
 )
 
 logger = get_logger("nexassist.main")
 
 models.Base.metadata.create_all(bind=engine)
+
+# Ensure usage_logs table has response_type column
+try:
+    from sqlalchemy import text
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE usage_logs ADD COLUMN response_type VARCHAR DEFAULT 'standard'"))
+except Exception:
+    pass
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -89,6 +98,7 @@ app.include_router(admin_credits.router)
 app.include_router(admin_usage.router)
 app.include_router(super_admin.router)
 app.include_router(billing.router)
+app.include_router(admin_knowledge.router)
 
 # CORS
 origins = json.loads(settings.ALLOWED_ORIGINS)

@@ -65,6 +65,7 @@ def usage_logs(
                 "session_id": log.session_id,
                 "messages": log.messages,
                 "latency_ms": log.latency_ms,
+                "response_type": log.response_type or "standard",
                 "created_at": log.created_at,
                 "user_message": "Unknown"
             }

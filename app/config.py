@@ -18,6 +18,15 @@ class Settings(BaseSettings):
     ALLOWED_ORIGINS: str
     ENVIRONMENT: str
 
+    # RAG Configuration
+    CHROMA_DB_FOLDER: str = "NexaDB/chroma"
+    UPLOADS_FOLDER: str = "NexaDB/uploads"
+    EMBEDDING_MODEL: str = "text-embedding-3-small"
+    RAG_CHUNK_SIZE: int = 500
+    RAG_CHUNK_OVERLAP: int = 50
+    RAG_TOP_K: int = 5
+    MAX_UPLOAD_SIZE_MB: int = 10
+
     model_config = SettingsConfigDict(
         env_file=".env",
         extra="ignore"
