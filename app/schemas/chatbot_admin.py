@@ -26,7 +26,36 @@ class ChatbotResponse(BaseModel):
     name: str
     theme_color: str
     ui_variant: str
+    icon: str
     tone: str
+    welcome_message: Optional[str]
+    custom_rules: Optional[str]
 
     class Config:
         from_attributes = True
+
+
+class FAQCreateRequest(BaseModel):
+    question: str
+    answer: str
+
+
+class FAQUpdateRequest(BaseModel):
+    question: str
+    answer: str
+
+
+class FAQGenerateAnswerRequest(BaseModel):
+    question: str
+
+
+class FAQResponse(BaseModel):
+    id: int
+    chatbot_id: int
+    question: str
+    answer: str
+
+    class Config:
+        from_attributes = True
+
+

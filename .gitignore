@@ -93,3 +93,5 @@ temp/
 # Uvicorn reload artifacts
 # -------------------------
 *.pid
+
+scripts

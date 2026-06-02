@@ -2,23 +2,18 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func, cast, Date
 
-from app.database import SessionLocal
+from app.dependencies.database import get_db
 from app.models import UsageLog, Chatbot, Company
-from app.dependencies.auth import get_current_company
+from app.dependencies.auth import get_target_company
+from app.database_tenant import get_tenant_db
+from app.models_tenant import Message
 
 router = APIRouter(prefix="/admin/usage", tags=["Admin - Usage"])
 
 
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
 @router.get("/credits")
 def credits_usage(
-    company_id: int = Depends(get_current_company),
+    company_id: int = Depends(get_target_company),
     db: Session = Depends(get_db),
 ):
     total_used = (
@@ -45,7 +40,7 @@ def credits_usage(
 
 @router.get("/logs")
 def usage_logs(
-    company_id: int = Depends(get_current_company),
+    company_id: int = Depends(get_target_company),
     db: Session = Depends(get_db),
     limit: int = 100,
     offset: int = 0
@@ -59,12 +54,41 @@ def usage_logs(
         .all()
     )
 
-    return logs
+    tenant_db = get_tenant_db(company_id)
+    result = []
+    try:
+        for log in logs:
+            log_dict = {
+                "id": log.id,
+                "company_id": log.company_id,
+                "chatbot_id": log.chatbot_id,
+                "session_id": log.session_id,
+                "messages": log.messages,
+                "latency_ms": log.latency_ms,
+                "created_at": log.created_at,
+                "user_message": "Unknown"
+            }
+            
+            # Fetch user message closest in time within the same session
+            user_msgs = (
+                tenant_db.query(Message)
+                .filter(Message.session_id == log.session_id, Message.sender == "user")
+                .all()
+            )
+            if user_msgs:
+                closest = min(user_msgs, key=lambda m: abs((m.created_at - log.created_at).total_seconds()))
+                log_dict["user_message"] = closest.message
+                
+            result.append(log_dict)
+    finally:
+        tenant_db.close()
+        
+    return result
 
 
 @router.get("/daily")
 def daily_usage(
-    company_id: int = Depends(get_current_company),
+    company_id: int = Depends(get_target_company),
     db: Session = Depends(get_db),
 ):
     date_col = func.strftime(
@@ -90,9 +114,10 @@ def daily_usage(
         }
         for r in rows
     ]
+
 @router.get("/chatbots")
 def chatbot_usage(
-    company_id: int = Depends(get_current_company),
+    company_id: int = Depends(get_target_company),
     db: Session = Depends(get_db)
 ):
     rows = (
@@ -119,7 +144,7 @@ def chatbot_usage(
 
 @router.get("/latency")
 def latency_stats(
-    company_id: int = Depends(get_current_company),
+    company_id: int = Depends(get_target_company),
     db: Session = Depends(get_db)
 ):
     row = (

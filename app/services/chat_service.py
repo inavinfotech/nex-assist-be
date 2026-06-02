@@ -14,7 +14,7 @@ from app.models import Company, Chatbot, UsageLog
 # ===============================
 GLOBAL_RULES = """
 MANDATORY RULES:
-- Respond in a maximum of 4 short sentences.
+- Respond in a maximum of 1 short sentences.
 - Be concise and professional.
 - Answer ONLY company-related support questions.
 - If unrelated, reply exactly:
@@ -51,7 +51,7 @@ Welcome: {_clean(chatbot.welcome_message, 200)}
 
 
 COMPANY DETAILS:
-Name: {_clean(company.industry, 100)}
+Name: {_clean(company.name, 100)}
 Industry: {_clean(company.industry, 100)}
 Description: {_clean(company.description, MAX_FIELD_LENGTH)}
 Services: {_clean(company.services, MAX_FIELD_LENGTH)}
@@ -95,6 +95,7 @@ def handle_chat(
     session_id: str | None,
     master_db: DBSession
 ):
+    start_time = time.perf_counter()
     # 🔒 CREDIT CHECK (HARD STOP)
     if company.credits_balance <= 0:
         raise HTTPException(
@@ -118,12 +119,24 @@ def handle_chat(
         history = get_session_messages(tenant_db, session_id)
         system_prompt = build_system_prompt(company, chatbot)
 
-        ai_start = time.perf_counter()
-        ai_reply = generate_ai_reply(
-            system_prompt,
-            history + [{"role": "user", "content": message}]
-        )
-        latency_ms = int((time.perf_counter() - ai_start) * 1000)
+        # Check if this matches a custom FAQ
+        matched_faq = None
+        if chatbot.faqs:
+            for faq in chatbot.faqs:
+                if faq.question.lower().strip() == message.lower().strip():
+                    matched_faq = faq
+                    break
+
+        if matched_faq:
+            ai_reply = matched_faq.answer
+        else:
+            ai_reply = generate_ai_reply(
+                system_prompt,
+                history + [{"role": "user", "content": message}]
+            )
+        latency_ms = int((time.perf_counter() - start_time) * 1000)
+        if latency_ms < 1:
+            latency_ms = 1
 
         # Save messages
         tenant_db.add(Message(session_id=session_id, sender="user", message=message))
@@ -131,7 +144,14 @@ def handle_chat(
         tenant_db.commit()
 
         # 🔒 Deduct credit AFTER success
-        company.credits_balance -= 1
+        from app.utils.settings import get_setting
+        messages_per_credit = int(get_setting(master_db, "messages_per_credit", "1"))
+        if messages_per_credit <= 0:
+            messages_per_credit = 1
+            
+        company.credits_balance -= (1.0 / messages_per_credit)
+        if company.credits_balance < 0:
+            company.credits_balance = 0.0
 
         usage = UsageLog(
             company_id=company.id,

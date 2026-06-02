@@ -10,7 +10,7 @@ router = APIRouter(prefix="/widget/chat", tags=["Widget"])
 @router.post("", response_model=ChatResponse)
 def chat(
     data: ChatRequest,
-    ctx=Depends(get_widget_context)
+    ctx: dict = Depends(get_widget_context)
 ):
     try:
 

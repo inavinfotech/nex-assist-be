@@ -1,7 +1,8 @@
 from pydantic import BaseModel
 
 class CreditsResponse(BaseModel):
-    credits_balance: int
+    credits_balance: float
 
 class AddCreditsRequest(BaseModel):
-    amount: int
+    company_id: int
+    amount: float

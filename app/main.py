@@ -1,10 +1,17 @@
 from dotenv import load_dotenv
 load_dotenv()
 
-from fastapi import FastAPI
+import json
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request, status
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from app.database import engine
+from fastapi.exceptions import RequestValidationError
+from app.database import engine, SessionLocal
 from app import models
+from app.config import settings
+from app.utils.security import hash_password
+from app.utils.logger import get_logger
 from app.routers import (
     auth,
     chat,
@@ -12,15 +19,64 @@ from app.routers import (
     admin_chatbot,
     widget_chat,
     widget_config,
+    admin_credits,
+    admin_usage,
+    super_admin,
+    billing,
 )
-from app.routers import admin_credits
-from app.routers import admin_usage
-from app.routers import super_admin
 
+logger = get_logger("nexassist.main")
 
 models.Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="NexaBot SaaS API")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup: Check and create superuser
+    db = SessionLocal()
+    try:
+        super_admin_email = settings.SUPER_ADMIN_EMAIL
+        # Check if super admin exists
+        super_admin = db.query(models.Company).filter(models.Company.email == super_admin_email).first()
+        
+        if not super_admin:
+            logger.info(f"Creating superuser: {super_admin_email}")
+            super_admin = models.Company(
+                name="Super Admin",
+                email=super_admin_email,
+                password_hash=hash_password(settings.SUPER_ADMIN_PASSWORD),
+                role="super_admin",
+                is_active=True
+            )
+            db.add(super_admin)
+            db.commit()
+            logger.info("Superuser created successfully")
+        else:
+            # Optional: Update password if needed, or just log
+            logger.info("Superuser already exists")
+
+
+    except Exception as e:
+        logger.error(f"Error checking/creating superuser or plans: {e}")
+    finally:
+        db.close()
+    
+    yield
+    # Shutdown logic here
+
+app = FastAPI(
+    title="NexaBot SaaS API", 
+    docs_url=None if settings.ENVIRONMENT == "production" else "/docs",
+    lifespan=lifespan
+)
+
+# Global Exception Handler
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.error(f"Unhandled error: {request.method} {request.url} - {exc}")
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Internal Server Error"},
+    )
 
 # Routers
 app.include_router(auth.router)
@@ -32,17 +88,14 @@ app.include_router(widget_config.router)
 app.include_router(admin_credits.router)
 app.include_router(admin_usage.router)
 app.include_router(super_admin.router)
+app.include_router(billing.router)
 
+# CORS
+origins = json.loads(settings.ALLOWED_ORIGINS)
 
-# ✅ FIXED CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://localhost:5174",
-        "http://localhost:5175", 
-        "*"
-    ],
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -50,4 +103,12 @@ app.add_middleware(
 
 @app.get("/")
 def root():
-    return {"status": "NexaBot backend running"}
+    return {"status": "NexaBot backend running", "env": settings.ENVIRONMENT}
+
+# Test route for verification (Safe to leave as it just raises error)
+@app.get("/_debug/force_error")
+def force_error():
+    if settings.ENVIRONMENT != "development":
+         return {"detail": "Disabled"}
+    raise ValueError("Forced verification error")
+# Trigger reload

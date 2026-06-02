@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
-from app.database import SessionLocal
+from app.dependencies.database import get_db
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.services.chat_service import handle_chat
 from app.models import APIKey, Chatbot
@@ -10,20 +10,15 @@ from app.services.rate_limit_service import enforce_rate_limits
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
 
-def get_master_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-
 @router.post("", response_model=ChatResponse)
 def chat(
     data: ChatRequest,
-    master_db: Session = Depends(get_master_db),
-    x_api_key: str = Header(...)
+    master_db: Session = Depends(get_db),
+    x_api_key: str | None = Header(default=None)
 ):
+    if not x_api_key:
+        raise HTTPException(status_code=400, detail="Missing API Key")
+
     # 🔐 Validate API key
     api_key = (
         master_db.query(APIKey)

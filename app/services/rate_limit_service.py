@@ -1,8 +1,8 @@
-from datetime import datetime, timedelta
-from sqlalchemy.orm import Session
+import time
+import random
+import threading
 from fastapi import HTTPException
 
-from app.models import RateLimit
 from app.config import (
     SESSION_LIMIT,
     SESSION_WINDOW,
@@ -10,66 +10,67 @@ from app.config import (
     COMPANY_WINDOW,
 )
 
+# Global thread-safe in-memory rate limit store
+_rate_limit_cache = {}
+_cache_lock = threading.Lock()
 
-def _check_limit(
-    db: Session,
+
+def _check_in_memory_limit(
     *,
     key: str,
     scope: str,
     limit: int,
     window_seconds: int
 ):
-    now = datetime.utcnow()
-    window_start = now - timedelta(seconds=window_seconds)
+    now = time.time()
+    cache_key = (key, scope)
 
-    record = (
-        db.query(RateLimit)
-        .filter(
-            RateLimit.key == key,
-            RateLimit.scope == scope
-        )
-        .first()
-    )
+    with _cache_lock:
+        # 1. Periodic cleanup to prevent memory leaks (runs on ~2% of requests)
+        if random.random() < 0.02:
+            expired_keys = []
+            for k, record in _rate_limit_cache.items():
+                # Purge entries older than their window or a default safety buffer of 1 hour
+                window_buf = window_seconds if k[1] == scope else 3600
+                if now - record["window_start"] > window_buf:
+                    expired_keys.append(k)
+            for ek in expired_keys:
+                _rate_limit_cache.pop(ek, None)
 
-    if not record:
-        db.add(
-            RateLimit(
-                key=key,
-                scope=scope,
-                count=1,
-                window_start=now
+        # 2. Get active record
+        record = _rate_limit_cache.get(cache_key)
+
+        # 3. If no record exists or the sliding window duration has fully elapsed, reset window
+        if not record or (now - record["window_start"] > window_seconds):
+            _rate_limit_cache[cache_key] = {
+                "count": 1,
+                "window_start": now
+            }
+            return
+
+        # 4. Limit exceeded check
+        if record["count"] >= limit:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Rate limit exceeded ({scope})"
             )
-        )
-        db.commit()
-        return
 
-    # Reset window
-    if record.window_start < window_start:
-        record.count = 1
-        record.window_start = now
-        db.commit()
-        return
-
-    # Limit exceeded
-    if record.count >= limit:
-        raise HTTPException(
-            status_code=429,
-            detail=f"Rate limit exceeded ({scope})"
-        )
-
-    record.count += 1
-    db.commit()
+        # 5. Increment within active window
+        record["count"] += 1
 
 
 def enforce_rate_limits(
-    db: Session,
+    db, # Kept for backward compatibility in signature but unused
     *,
     company_id: int,
     session_id: str
 ):
+    """
+    Enforce per-session and per-company rate limits in-memory.
+    Bypasses high-overhead disk SQLite operations for sub-millisecond response speeds under production widget loads.
+    """
     # Per-session rate limit
-    _check_limit(
-        db=db,
+    _check_in_memory_limit(
         key=session_id,
         scope="session",
         limit=SESSION_LIMIT,
@@ -77,8 +78,7 @@ def enforce_rate_limits(
     )
 
     # Per-company rate limit
-    _check_limit(
-        db=db,
+    _check_in_memory_limit(
         key=str(company_id),
         scope="company",
         limit=COMPANY_LIMIT,

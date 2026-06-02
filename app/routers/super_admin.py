@@ -1,17 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from app.database import SessionLocal
+from sqlalchemy import func
+from pydantic import BaseModel
+from typing import Optional
+from app.dependencies.database import get_db
 from app.models import Company, UsageLog
 from app.dependencies.super_admin import get_super_admin
 
 router = APIRouter(prefix="/super", tags=["Super Admin"])
-
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
 
 
 @router.get("/companies")
@@ -37,7 +33,7 @@ def get_company(
 @router.post("/companies/{company_id}/credits")
 def adjust_credits(
     company_id: int,
-    amount: int,
+    amount: float,
     _=Depends(get_super_admin),
     db: Session = Depends(get_db)
 ):
@@ -83,3 +79,89 @@ def usage_summary(
             UsageLog.company_id
         ).distinct().count()
     }
+
+@router.get("/usage/daily")
+def system_daily_usage(
+    _=Depends(get_super_admin),
+    db: Session = Depends(get_db)
+):
+    date_col = func.strftime("%Y-%m-%d", UsageLog.created_at).label("date")
+    rows = (
+        db.query(date_col, func.count(UsageLog.id).label("messages"))
+        .group_by(date_col)
+        .order_by(date_col)
+        .all()
+    )
+    return [{"date": r.date, "messages": r.messages} for r in rows]
+
+
+class CompanyLimitsUpdate(BaseModel):
+    max_chatbots: Optional[int] = None
+    max_api_keys_per_chatbot: Optional[int] = None
+
+
+@router.post("/companies/{company_id}/limits")
+def update_company_limits(
+    company_id: int,
+    limits: CompanyLimitsUpdate,
+    _=Depends(get_super_admin),
+    db: Session = Depends(get_db)
+):
+    company = db.query(Company).filter(Company.id == company_id).first()
+    if not company:
+        raise HTTPException(404, "Company not found")
+
+    if limits.max_chatbots is not None:
+        company.max_chatbots = limits.max_chatbots
+    
+    if limits.max_api_keys_per_chatbot is not None:
+        company.max_api_keys_per_chatbot = limits.max_api_keys_per_chatbot
+
+    db.commit()
+    db.refresh(company)
+    
+    return {
+        "status": "updated",
+        "max_chatbots": company.max_chatbots,
+        "max_api_keys_per_chatbot": company.max_api_keys_per_chatbot
+    }
+
+
+class SettingsUpdateRequest(BaseModel):
+    price_per_credit: float
+    messages_per_credit: int
+
+
+from app.utils.settings import get_setting, set_setting
+
+@router.get("/settings")
+def get_system_settings(
+    _=Depends(get_super_admin),
+    db: Session = Depends(get_db)
+):
+    price = float(get_setting(db, "price_per_credit", "1.0"))
+    messages = int(get_setting(db, "messages_per_credit", "1"))
+    return {
+        "price_per_credit": price,
+        "messages_per_credit": messages
+    }
+
+
+@router.post("/settings")
+def update_system_settings(
+    data: SettingsUpdateRequest,
+    _=Depends(get_super_admin),
+    db: Session = Depends(get_db)
+):
+    if data.price_per_credit <= 0 or data.messages_per_credit <= 0:
+        raise HTTPException(status_code=400, detail="Pricing parameters must be positive")
+    
+    set_setting(db, "price_per_credit", str(data.price_per_credit))
+    set_setting(db, "messages_per_credit", str(data.messages_per_credit))
+    
+    return {
+        "status": "updated",
+        "price_per_credit": data.price_per_credit,
+        "messages_per_credit": data.messages_per_credit
+    }
+

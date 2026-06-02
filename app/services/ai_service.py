@@ -1,5 +1,8 @@
 from openai import OpenAI, APIConnectionError, RateLimitError
 import os
+from app.utils.logger import get_logger
+
+logger = get_logger("nexassist.ai")
 
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
@@ -11,7 +14,9 @@ def generate_ai_reply(system_prompt, messages):
                 {"role": "system", "content": system_prompt},
                 *messages
             ],
-            timeout=15
+            temperature=0,
+            max_tokens=150,
+            timeout=15,
         )
 
         return response.choices[0].message.content.strip()
@@ -29,7 +34,7 @@ def generate_ai_reply(system_prompt, messages):
         )
 
     except Exception as e:
-        print(e)
+        logger.error(f"AI generation error: {e}")
         return (
             "Something went wrong while processing your request. "
             "Please try again."

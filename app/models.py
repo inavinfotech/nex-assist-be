@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Boolean, Integer, String, Text, DateTime, ForeignKey
+from sqlalchemy import Column, Boolean, Integer, Float, String, Text, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from datetime import datetime
 from app.database import Base
@@ -12,7 +12,7 @@ class Company(Base):
     password_hash = Column(String, nullable=False)
 
     # 🔐 Roles
-    is_super_admin = Column(Boolean, default=False)
+    role = Column(String, default="company_admin")
 
     industry = Column(String)
     description = Column(Text)
@@ -23,11 +23,16 @@ class Company(Base):
     allowed_topics = Column(Text)
     restricted_topics = Column(Text)
 
-    credits_balance = Column(Integer, default=100, nullable=False)
+    credits_balance = Column(Float, default=100.0, nullable=False)
+    
+    # Limits
+    max_chatbots = Column(Integer, default=2)
+    max_api_keys_per_chatbot = Column(Integer, default=2)
 
     created_at = Column(DateTime, default=datetime.utcnow)
 
     chatbots = relationship("Chatbot", back_populates="company")
+    transactions = relationship("Transaction", back_populates="company")
     is_active = Column(Boolean, default=True)
 
 
@@ -54,6 +59,7 @@ class Chatbot(Base):
 
     company = relationship("Company", back_populates="chatbots")
     api_keys = relationship("APIKey", back_populates="chatbot")
+    faqs = relationship("FAQ", back_populates="chatbot", cascade="all, delete-orphan")
 
 
 class APIKey(Base):
@@ -87,3 +93,38 @@ class RateLimit(Base):
     scope = Column(String, index=True)  # session | company
     count = Column(Integer, default=1)
     window_start = Column(DateTime, default=datetime.utcnow)
+
+
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+
+    id = Column(Integer, primary_key=True)
+    company_id = Column(Integer, ForeignKey("companies.id"), nullable=False)
+    amount = Column(Integer, nullable=False)
+    type = Column(String, default="purchase") # purchase, bonus, deduction
+    gateway_ref = Column(String) # Stripe/Razorpay reference
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    company = relationship("Company", back_populates="transactions")
+
+
+class FAQ(Base):
+    __tablename__ = "faqs"
+
+    id = Column(Integer, primary_key=True)
+    chatbot_id = Column(Integer, ForeignKey("chatbots.id", ondelete="CASCADE"), nullable=False)
+    question = Column(String, nullable=False)
+    answer = Column(Text, nullable=False)
+
+    chatbot = relationship("Chatbot", back_populates="faqs")
+
+
+class SystemSetting(Base):
+    __tablename__ = "system_settings"
+
+    key = Column(String, primary_key=True)
+    value = Column(String, nullable=False)
+
+
