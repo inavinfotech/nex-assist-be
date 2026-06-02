@@ -7,7 +7,7 @@ class PurchaseCreditsRequest(BaseModel):
     mock_success: bool = True
 
 class TransactionResponse(BaseModel):
-    id: int
+    id: str
     amount: int
     type: str
     gateway_ref: str

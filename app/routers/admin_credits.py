@@ -11,7 +11,7 @@ router = APIRouter(prefix="/admin/credits", tags=["Admin Credits"])
 
 @router.get("", response_model=CreditsResponse)
 def get_credits(
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     company = db.query(Company).filter(Company.id == company_id).first()

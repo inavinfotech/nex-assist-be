@@ -20,7 +20,7 @@ def list_companies(
 
 @router.get("/companies/{company_id}")
 def get_company(
-    company_id: int,
+    company_id: str,
     _=Depends(get_super_admin),
     db: Session = Depends(get_db)
 ):
@@ -32,7 +32,7 @@ def get_company(
 
 @router.post("/companies/{company_id}/credits")
 def adjust_credits(
-    company_id: int,
+    company_id: str,
     amount: float,
     _=Depends(get_super_admin),
     db: Session = Depends(get_db)
@@ -54,7 +54,7 @@ def adjust_credits(
 
 @router.post("/companies/{company_id}/toggle")
 def toggle_company(
-    company_id: int,
+    company_id: str,
     active: bool,
     _=Depends(get_super_admin),
     db: Session = Depends(get_db)
@@ -102,7 +102,7 @@ class CompanyLimitsUpdate(BaseModel):
 
 @router.post("/companies/{company_id}/limits")
 def update_company_limits(
-    company_id: int,
+    company_id: str,
     limits: CompanyLimitsUpdate,
     _=Depends(get_super_admin),
     db: Session = Depends(get_db)

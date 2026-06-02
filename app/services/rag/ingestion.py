@@ -16,7 +16,7 @@ from app.database import SessionLocal
 logger = get_logger("nexassist.rag.ingestion")
 
 
-def ingest_source(source_id: int):
+def ingest_source(source_id: str):
     """
     Process a knowledge source end-to-end.
     Creates its own DB session since this runs in a background thread.

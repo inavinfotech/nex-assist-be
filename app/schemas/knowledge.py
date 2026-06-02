@@ -8,7 +8,7 @@ class KnowledgeURLRequest(BaseModel):
 
 
 class KnowledgeSourceResponse(BaseModel):
-    id: int
+    id: str
     source_type: str
     source_ref: str
     status: str

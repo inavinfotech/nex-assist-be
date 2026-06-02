@@ -10,7 +10,7 @@ router = APIRouter(prefix="/admin/company", tags=["Admin - Company"])
 
 @router.get("", response_model=CompanyResponse)
 def get_company_profile(
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     company = db.query(Company).filter(Company.id == company_id).first()
@@ -26,7 +26,7 @@ def get_company_profile(
 @router.put("", response_model=CompanyResponse)
 def update_company(
     data: CompanyUpdateRequest,
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     company = db.query(Company).filter(Company.id == company_id).first()
@@ -48,7 +48,7 @@ def update_company(
 
 @router.get("/api-key")
 def get_api_key(
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     # Find the first chatbot's API key (MVP)

@@ -18,7 +18,7 @@ _engine_cache = {}
 _cache_lock = threading.Lock()
 
 
-def _get_or_create_engine(company_id: int):
+def _get_or_create_engine(company_id: str):
     """Get a cached engine or create a new one for the given company."""
     if company_id in _engine_cache:
         return _engine_cache[company_id]
@@ -41,7 +41,7 @@ def _get_or_create_engine(company_id: int):
         return engine
 
 
-def get_tenant_db(company_id: int):
+def get_tenant_db(company_id: str):
     engine = _get_or_create_engine(company_id)
     SessionLocal = sessionmaker(bind=engine)
     return SessionLocal()

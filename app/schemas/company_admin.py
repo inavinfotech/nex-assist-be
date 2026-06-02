@@ -14,7 +14,7 @@ class CompanyUpdateRequest(BaseModel):
 
 
 class CompanyResponse(BaseModel):
-    id: int
+    id: str
     name: str
     email: str
     industry: Optional[str]

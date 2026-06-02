@@ -129,7 +129,7 @@ def handle_chat(
                     break
 
         if matched_faq:
-            ai_reply = matched_faq.answer
+            reply = matched_faq.answer
             response_type = "faq"
         else:
             response_type = "standard"
@@ -149,7 +149,7 @@ def handle_chat(
             except Exception:
                 pass  # RAG failure should never block chat
 
-            ai_reply = generate_ai_reply(
+            reply = generate_ai_reply(
                 system_prompt,
                 history + [{"role": "user", "content": message}]
             )
@@ -160,7 +160,7 @@ def handle_chat(
 
         # Save messages
         tenant_db.add(Message(session_id=session_id, sender="user", message=message))
-        tenant_db.add(Message(session_id=session_id, sender="bot", message=ai_reply))
+        tenant_db.add(Message(session_id=session_id, sender="bot", message=reply))
         tenant_db.commit()
 
         # 🔒 Deduct credit AFTER success
@@ -185,7 +185,7 @@ def handle_chat(
         master_db.add(usage)
         master_db.commit()
 
-        return ai_reply, session_id
+        return reply, session_id
 
     except Exception:
         tenant_db.rollback()

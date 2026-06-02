@@ -20,9 +20,9 @@ def get_current_company(
 
 
 def get_target_company(
-    company_id: int | None = None,
+    company_id: str | None = None,
     credentials: HTTPAuthorizationCredentials = Depends(security)
-) -> int:
+) -> str:
     token = credentials.credentials
     payload = decode_access_token(token)
     
@@ -44,7 +44,7 @@ def get_target_company(
         return company_id
 
     # Regular Company Admin
-    if company_id is not None and int(company_id) != int(token_company_id):
+    if company_id is not None and str(company_id) != str(token_company_id):
          raise HTTPException(
             status_code=403,
             detail="Cannot access other company's data"

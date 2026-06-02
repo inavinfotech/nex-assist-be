@@ -31,7 +31,7 @@ router = APIRouter(prefix="/admin/chatbots", tags=["Admin Knowledge Base"])
 MAX_SOURCES_PER_CHATBOT = 50
 
 
-def _get_chatbot_or_404(chatbot_id: int, company_id: int, db: Session) -> Chatbot:
+def _get_chatbot_or_404(chatbot_id: str, company_id: str, db: Session) -> Chatbot:
     """Helper to verify chatbot ownership."""
     company = db.query(Company).filter(Company.id == company_id).first()
     if not company or not company.is_active:
@@ -55,8 +55,8 @@ def _get_chatbot_or_404(chatbot_id: int, company_id: int, db: Session) -> Chatbo
 # ---------------------------
 @router.get("/{chatbot_id}/knowledge", response_model=List[KnowledgeSourceResponse])
 def list_knowledge_sources(
-    chatbot_id: int,
-    company_id: int = Depends(get_current_company),
+    chatbot_id: str,
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db),
 ):
     """List all knowledge sources for a chatbot."""
@@ -75,8 +75,8 @@ def list_knowledge_sources(
 # ---------------------------
 @router.get("/{chatbot_id}/knowledge/stats", response_model=KnowledgeStatsResponse)
 def get_knowledge_stats(
-    chatbot_id: int,
-    company_id: int = Depends(get_current_company),
+    chatbot_id: str,
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db),
 ):
     """Get aggregated stats for a chatbot's knowledge base."""
@@ -107,10 +107,10 @@ def get_knowledge_stats(
     status_code=status.HTTP_201_CREATED,
 )
 def add_knowledge_url(
-    chatbot_id: int,
+    chatbot_id: str,
     payload: KnowledgeURLRequest,
     background_tasks: BackgroundTasks,
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db),
 ):
     """Add a website URL for scraping and RAG ingestion."""
@@ -167,10 +167,10 @@ def add_knowledge_url(
     status_code=status.HTTP_201_CREATED,
 )
 def upload_knowledge_file(
-    chatbot_id: int,
+    chatbot_id: str,
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db),
 ):
     """Upload a document (PDF, DOCX, TXT) for RAG ingestion."""
@@ -243,9 +243,9 @@ def upload_knowledge_file(
 # ---------------------------
 @router.delete("/{chatbot_id}/knowledge/{source_id}")
 def delete_knowledge_source(
-    chatbot_id: int,
-    source_id: int,
-    company_id: int = Depends(get_current_company),
+    chatbot_id: str,
+    source_id: str,
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db),
 ):
     """Delete a knowledge source and its vector chunks."""
@@ -284,10 +284,10 @@ def delete_knowledge_source(
 # ---------------------------
 @router.post("/{chatbot_id}/knowledge/{source_id}/reprocess", response_model=KnowledgeSourceResponse)
 def reprocess_knowledge_source(
-    chatbot_id: int,
-    source_id: int,
+    chatbot_id: str,
+    source_id: str,
     background_tasks: BackgroundTasks,
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db),
 ):
     """Re-process a failed knowledge source."""

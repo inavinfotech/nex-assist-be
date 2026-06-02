@@ -22,7 +22,7 @@ class ChatbotUpdateRequest(BaseModel):
 
 
 class ChatbotResponse(BaseModel):
-    id: int
+    id: str
     name: str
     theme_color: str
     ui_variant: str
@@ -45,13 +45,11 @@ class FAQUpdateRequest(BaseModel):
     answer: str
 
 
-class FAQGenerateAnswerRequest(BaseModel):
-    question: str
 
 
 class FAQResponse(BaseModel):
-    id: int
-    chatbot_id: int
+    id: str
+    chatbot_id: str
     question: str
     answer: str
 

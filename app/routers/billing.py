@@ -13,7 +13,7 @@ router = APIRouter(prefix="/admin/billing", tags=["Billing"])
 
 @router.get("/transactions", response_model=List[TransactionResponse])
 def get_transactions(
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     """Retrieve the transaction logs / invoices for the company."""
@@ -28,7 +28,7 @@ from app.utils.settings import get_setting
 
 @router.get("/pricing-info")
 def get_pricing_info(
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     """Retrieve credit pricing settings for company admin overview."""
@@ -43,7 +43,7 @@ def get_pricing_info(
 @router.post("/purchase")
 def purchase_credits(
     data: PurchaseCreditsRequest,
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     """Block self-service credit additions."""

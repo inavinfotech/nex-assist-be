@@ -1,12 +1,17 @@
 from sqlalchemy import Column, Boolean, Integer, Float, String, Text, DateTime, ForeignKey
 from sqlalchemy.orm import relationship
 from datetime import datetime
+import uuid
 from app.database import Base
+
+def generate_prefixed_id(prefix: str):
+    return lambda: f"{prefix}_{uuid.uuid4().hex[:16]}"
+
 
 class Company(Base):
     __tablename__ = "companies"
 
-    id = Column(Integer, primary_key=True)
+    id = Column(String, primary_key=True, default=generate_prefixed_id("co"))
     name = Column(String, nullable=False)
     email = Column(String, unique=True, nullable=False)
     password_hash = Column(String, nullable=False)
@@ -39,8 +44,8 @@ class Company(Base):
 class Chatbot(Base):
     __tablename__ = "chatbots"
 
-    id = Column(Integer, primary_key=True)
-    company_id = Column(Integer, ForeignKey("companies.id"), nullable=False)
+    id = Column(String, primary_key=True, default=generate_prefixed_id("bot"))
+    company_id = Column(String, ForeignKey("companies.id"), nullable=False)
 
     # Identity
     name = Column(String, default="NexAssist")
@@ -66,8 +71,8 @@ class Chatbot(Base):
 class APIKey(Base):
     __tablename__ = "api_keys"
 
-    id = Column(Integer, primary_key=True)
-    chatbot_id = Column(Integer, ForeignKey("chatbots.id"), nullable=False)
+    id = Column(String, primary_key=True, default=generate_prefixed_id("key"))
+    chatbot_id = Column(String, ForeignKey("chatbots.id"), nullable=False)
     key = Column(String, unique=True, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -77,9 +82,9 @@ class APIKey(Base):
 class UsageLog(Base):
     __tablename__ = "usage_logs"
 
-    id = Column(Integer, primary_key=True)
-    company_id = Column(Integer, index=True, nullable=False)
-    chatbot_id = Column(Integer, index=True, nullable=False)
+    id = Column(String, primary_key=True, default=generate_prefixed_id("log"))
+    company_id = Column(String, index=True, nullable=False)
+    chatbot_id = Column(String, index=True, nullable=False)
     session_id = Column(String, nullable=False)
     messages = Column(Integer, default=1)
     latency_ms = Column(Integer)
@@ -90,20 +95,18 @@ class UsageLog(Base):
 class RateLimit(Base):
     __tablename__ = "rate_limits"
 
-    id = Column(Integer, primary_key=True)
+    id = Column(String, primary_key=True, default=generate_prefixed_id("rl"))
     key = Column(String, index=True)  # session_id or company_id
     scope = Column(String, index=True)  # session | company
     count = Column(Integer, default=1)
     window_start = Column(DateTime, default=datetime.utcnow)
 
 
-
-
 class Transaction(Base):
     __tablename__ = "transactions"
 
-    id = Column(Integer, primary_key=True)
-    company_id = Column(Integer, ForeignKey("companies.id"), nullable=False)
+    id = Column(String, primary_key=True, default=generate_prefixed_id("tx"))
+    company_id = Column(String, ForeignKey("companies.id"), nullable=False)
     amount = Column(Integer, nullable=False)
     type = Column(String, default="purchase") # purchase, bonus, deduction
     gateway_ref = Column(String) # Stripe/Razorpay reference
@@ -115,8 +118,8 @@ class Transaction(Base):
 class FAQ(Base):
     __tablename__ = "faqs"
 
-    id = Column(Integer, primary_key=True)
-    chatbot_id = Column(Integer, ForeignKey("chatbots.id", ondelete="CASCADE"), nullable=False)
+    id = Column(String, primary_key=True, default=generate_prefixed_id("faq"))
+    chatbot_id = Column(String, ForeignKey("chatbots.id", ondelete="CASCADE"), nullable=False)
     question = Column(String, nullable=False)
     answer = Column(Text, nullable=False)
 
@@ -133,8 +136,8 @@ class SystemSetting(Base):
 class KnowledgeSource(Base):
     __tablename__ = "knowledge_sources"
 
-    id = Column(Integer, primary_key=True)
-    chatbot_id = Column(Integer, ForeignKey("chatbots.id", ondelete="CASCADE"), nullable=False)
+    id = Column(String, primary_key=True, default=generate_prefixed_id("ks"))
+    chatbot_id = Column(String, ForeignKey("chatbots.id", ondelete="CASCADE"), nullable=False)
 
     # "url" or "file"
     source_type = Column(String, nullable=False)
@@ -157,5 +160,3 @@ class KnowledgeSource(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     chatbot = relationship("Chatbot", back_populates="knowledge_sources")
-
-

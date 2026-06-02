@@ -12,14 +12,13 @@ from app.schemas.chatbot_admin import (
     ChatbotResponse,
     FAQCreateRequest,
     FAQResponse,
-    FAQGenerateAnswerRequest,
     FAQUpdateRequest
 )
 
 router = APIRouter(prefix="/admin/chatbots", tags=["Admin Chatbots"])
 
 
-def check_company_active(company_id: int, db: Session):
+def check_company_active(company_id: str, db: Session):
     company = db.query(Company).filter(Company.id == company_id).first()
     if not company or not company.is_active:
         raise HTTPException(
@@ -33,7 +32,7 @@ def check_company_active(company_id: int, db: Session):
 # ---------------------------
 @router.get("", response_model=List[ChatbotResponse])
 def list_chatbots(
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     check_company_active(company_id, db)
@@ -50,7 +49,7 @@ def list_chatbots(
 @router.post("", response_model=ChatbotResponse)
 def create_chatbot(
     payload: ChatbotCreateRequest,
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     check_company_active(company_id, db)
@@ -89,9 +88,9 @@ def create_chatbot(
 # ---------------------------
 @router.put("/{chatbot_id}", response_model=ChatbotResponse)
 def update_chatbot(
-    chatbot_id: int,
+    chatbot_id: str,
     payload: ChatbotUpdateRequest,
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     check_company_active(company_id, db)
@@ -122,8 +121,8 @@ def update_chatbot(
 # ---------------------------
 @router.delete("/{chatbot_id}")
 def delete_chatbot(
-    chatbot_id: int,
-    company_id: int = Depends(get_current_company),
+    chatbot_id: str,
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     check_company_active(company_id, db)
@@ -152,8 +151,8 @@ def delete_chatbot(
 
 @router.get("/{chatbot_id}/api-keys")
 def list_api_keys(
-    chatbot_id: int,
-    company_id: int = Depends(get_current_company),
+    chatbot_id: str,
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     check_company_active(company_id, db)
@@ -172,8 +171,8 @@ def list_api_keys(
 
 @router.post("/{chatbot_id}/api-keys")
 def create_api_key(
-    chatbot_id: int,
-    company_id: int = Depends(get_current_company),
+    chatbot_id: str,
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     check_company_active(company_id, db)
@@ -211,9 +210,9 @@ def create_api_key(
 
 @router.delete("/{chatbot_id}/api-keys/{key_id}")
 def revoke_api_key(
-    chatbot_id: int,
-    key_id: int,
-    company_id: int = Depends(get_current_company),
+    chatbot_id: str,
+    key_id: str,
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     check_company_active(company_id, db)
@@ -248,8 +247,8 @@ def revoke_api_key(
 
 @router.get("/{chatbot_id}/faqs", response_model=List[FAQResponse])
 def list_chatbot_faqs(
-    chatbot_id: int,
-    company_id: int = Depends(get_current_company),
+    chatbot_id: str,
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     check_company_active(company_id, db)
@@ -268,9 +267,9 @@ def list_chatbot_faqs(
 
 @router.post("/{chatbot_id}/faqs", response_model=FAQResponse)
 def create_chatbot_faq(
-    chatbot_id: int,
+    chatbot_id: str,
     payload: FAQCreateRequest,
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     check_company_active(company_id, db)
@@ -299,9 +298,9 @@ def create_chatbot_faq(
 
 @router.delete("/{chatbot_id}/faqs/{faq_id}")
 def delete_chatbot_faq(
-    chatbot_id: int,
-    faq_id: int,
-    company_id: int = Depends(get_current_company),
+    chatbot_id: str,
+    faq_id: str,
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     check_company_active(company_id, db)
@@ -331,10 +330,10 @@ def delete_chatbot_faq(
 
 @router.put("/{chatbot_id}/faqs/{faq_id}", response_model=FAQResponse)
 def update_chatbot_faq(
-    chatbot_id: int,
-    faq_id: int,
+    chatbot_id: str,
+    faq_id: str,
     payload: FAQUpdateRequest,
-    company_id: int = Depends(get_current_company),
+    company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     check_company_active(company_id, db)
@@ -364,51 +363,6 @@ def update_chatbot_faq(
     return faq
 
 
-@router.post("/{chatbot_id}/faqs/generate-answer")
-def generate_chatbot_faq_answer(
-    chatbot_id: int,
-    payload: FAQGenerateAnswerRequest,
-    company_id: int = Depends(get_current_company),
-    db: Session = Depends(get_db)
-):
-    check_company_active(company_id, db)
-
-    # Verify chatbot belongs to company
-    chatbot = (
-        db.query(Chatbot)
-        .filter(Chatbot.id == chatbot_id, Chatbot.company_id == company_id)
-        .first()
-    )
-    if not chatbot:
-        raise HTTPException(status_code=404, detail="Chatbot not found")
-
-    company = chatbot.company
-    from app.services.ai_service import generate_ai_reply
-
-    system_prompt = f"""
-You are {chatbot.name or 'NexAssist'}, a website support chatbot.
-Answer the user's question about the company based on the details below.
-
-COMPANY DETAILS:
-Name: {company.name}
-Industry: {company.industry or ''}
-Description: {company.description or ''}
-Services: {company.services or ''}
-Products: {company.products or ''}
-Support Email: {company.support_email or ''}
-Working Hours: {company.working_hours or ''}
-
-MANDATORY RULES:
-- Respond in EXACTLY 2 short, concise sentences.
-- Be professional and helpful.
-- Answer ONLY company-related support questions based on the details above.
-"""
-    reply = generate_ai_reply(
-        system_prompt,
-        [{"role": "user", "content": payload.question}]
-    )
-
-    return {"answer": reply}
 
 
 

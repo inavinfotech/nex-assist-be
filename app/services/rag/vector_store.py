@@ -24,7 +24,7 @@ def get_chroma_client():
     return _client
 
 
-def get_collection(chatbot_id: int):
+def get_collection(chatbot_id: str):
     """Get or create a ChromaDB collection for a specific chatbot."""
     client = get_chroma_client()
     return client.get_or_create_collection(
@@ -33,7 +33,7 @@ def get_collection(chatbot_id: int):
     )
 
 
-def delete_collection(chatbot_id: int):
+def delete_collection(chatbot_id: str):
     """Delete the entire vector collection for a chatbot."""
     client = get_chroma_client()
     try:
@@ -43,7 +43,7 @@ def delete_collection(chatbot_id: int):
         pass
 
 
-def delete_source_chunks(chatbot_id: int, source_id: int):
+def delete_source_chunks(chatbot_id: str, source_id: str):
     """Remove all vector chunks belonging to a specific knowledge source."""
     collection = get_collection(chatbot_id)
     try:
@@ -54,7 +54,7 @@ def delete_source_chunks(chatbot_id: int, source_id: int):
 
 
 def query_knowledge(
-    chatbot_id: int,
+    chatbot_id: str,
     query_embedding: list[float],
     top_k: int = 5,
 ) -> list[str]:

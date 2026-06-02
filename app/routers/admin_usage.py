@@ -13,7 +13,7 @@ router = APIRouter(prefix="/admin/usage", tags=["Admin - Usage"])
 
 @router.get("/credits")
 def credits_usage(
-    company_id: int = Depends(get_target_company),
+    company_id: str = Depends(get_target_company),
     db: Session = Depends(get_db),
 ):
     total_used = (
@@ -40,7 +40,7 @@ def credits_usage(
 
 @router.get("/logs")
 def usage_logs(
-    company_id: int = Depends(get_target_company),
+    company_id: str = Depends(get_target_company),
     db: Session = Depends(get_db),
     limit: int = 100,
     offset: int = 0
@@ -89,7 +89,7 @@ def usage_logs(
 
 @router.get("/daily")
 def daily_usage(
-    company_id: int = Depends(get_target_company),
+    company_id: str = Depends(get_target_company),
     db: Session = Depends(get_db),
 ):
     date_col = func.strftime(
@@ -118,7 +118,7 @@ def daily_usage(
 
 @router.get("/chatbots")
 def chatbot_usage(
-    company_id: int = Depends(get_target_company),
+    company_id: str = Depends(get_target_company),
     db: Session = Depends(get_db)
 ):
     rows = (
@@ -145,7 +145,7 @@ def chatbot_usage(
 
 @router.get("/latency")
 def latency_stats(
-    company_id: int = Depends(get_target_company),
+    company_id: str = Depends(get_target_company),
     db: Session = Depends(get_db)
 ):
     row = (
