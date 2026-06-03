@@ -1,0 +1,73 @@
+import json
+from fastapi import APIRouter, Depends, HTTPException
+from app.dependencies.widget import get_widget_context
+from app.schemas.lead import LeadSubmitRequest, LeadResponse
+from app.models import Lead
+from app.utils.settings import get_setting
+
+router = APIRouter(prefix="/widget/lead", tags=["Widget"])
+
+
+@router.post("", response_model=LeadResponse)
+def submit_lead(
+    data: LeadSubmitRequest,
+    ctx: dict = Depends(get_widget_context),
+):
+    chatbot = ctx["chatbot"]
+    company = ctx["company"]
+    db = ctx["master_db"]
+
+    if not chatbot.lead_form_enabled:
+        raise HTTPException(status_code=400, detail="Lead form is not enabled for this chatbot")
+
+    # Check credits before processing
+    credits_per_lead = float(get_setting(db, "credits_per_lead", "1.0"))
+    if credits_per_lead > 0 and company.credits_balance < credits_per_lead:
+        raise HTTPException(
+            status_code=402,
+            detail="Credits exhausted. Please recharge."
+        )
+
+    # Validate that at least one field has data
+    if not any([data.name, data.email, data.phone, data.company_name]):
+        raise HTTPException(status_code=400, detail="At least one field must be provided")
+
+    # Validate required fields based on chatbot config
+    try:
+        required_fields = json.loads(chatbot.lead_form_fields or '[]')
+    except (json.JSONDecodeError, TypeError):
+        required_fields = []
+
+    for field in required_fields:
+        value = getattr(data, field, None)
+        if field == "company":
+            value = data.company_name
+        if not value or not str(value).strip():
+            raise HTTPException(
+                status_code=422,
+                detail=f"Field '{field}' is required"
+            )
+
+    lead = Lead(
+        chatbot_id=chatbot.id,
+        company_id=company.id,
+        session_id=data.session_id,
+        name=data.name,
+        email=data.email,
+        phone=data.phone,
+        company_name=data.company_name,
+    )
+
+    db.add(lead)
+
+    # Deduct credits for the lead capture
+    if credits_per_lead > 0:
+        company.credits_balance -= credits_per_lead
+        if company.credits_balance < 0:
+            company.credits_balance = 0.0
+
+    db.commit()
+    db.refresh(lead)
+
+    return lead
+

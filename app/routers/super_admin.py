@@ -130,6 +130,7 @@ def update_company_limits(
 class SettingsUpdateRequest(BaseModel):
     price_per_credit: float
     messages_per_credit: int
+    credits_per_lead: float = 1.0
 
 
 from app.utils.settings import get_setting, set_setting
@@ -141,9 +142,11 @@ def get_system_settings(
 ):
     price = float(get_setting(db, "price_per_credit", "1.0"))
     messages = int(get_setting(db, "messages_per_credit", "1"))
+    credits_per_lead = float(get_setting(db, "credits_per_lead", "1.0"))
     return {
         "price_per_credit": price,
-        "messages_per_credit": messages
+        "messages_per_credit": messages,
+        "credits_per_lead": credits_per_lead
     }
 
 
@@ -155,13 +158,17 @@ def update_system_settings(
 ):
     if data.price_per_credit <= 0 or data.messages_per_credit <= 0:
         raise HTTPException(status_code=400, detail="Pricing parameters must be positive")
+    if data.credits_per_lead < 0:
+        raise HTTPException(status_code=400, detail="Credits per lead cannot be negative")
     
     set_setting(db, "price_per_credit", str(data.price_per_credit))
     set_setting(db, "messages_per_credit", str(data.messages_per_credit))
+    set_setting(db, "credits_per_lead", str(data.credits_per_lead))
     
     return {
         "status": "updated",
         "price_per_credit": data.price_per_credit,
-        "messages_per_credit": data.messages_per_credit
+        "messages_per_credit": data.messages_per_credit,
+        "credits_per_lead": data.credits_per_lead
     }
 

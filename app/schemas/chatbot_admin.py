@@ -9,6 +9,9 @@ class ChatbotCreateRequest(BaseModel):
     tone: Literal["professional", "friendly", "minimal"] = "professional"
     welcome_message: Optional[str] = None
     custom_rules: Optional[str] = None
+    lead_form_enabled: Optional[bool] = False
+    lead_form_fields: Optional[str] = '["name","email"]'
+    lead_form_title: Optional[str] = None
 
 
 class ChatbotUpdateRequest(BaseModel):
@@ -19,6 +22,9 @@ class ChatbotUpdateRequest(BaseModel):
     tone: Optional[Literal["professional", "friendly", "minimal"]] = None
     welcome_message: Optional[str] = None
     custom_rules: Optional[str] = None
+    lead_form_enabled: Optional[bool] = None
+    lead_form_fields: Optional[str] = None
+    lead_form_title: Optional[str] = None
 
 
 class ChatbotResponse(BaseModel):
@@ -30,6 +36,9 @@ class ChatbotResponse(BaseModel):
     tone: str
     welcome_message: Optional[str]
     custom_rules: Optional[str]
+    lead_form_enabled: Optional[bool]
+    lead_form_fields: Optional[str]
+    lead_form_title: Optional[str]
 
     class Config:
         from_attributes = True

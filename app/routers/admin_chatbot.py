@@ -74,7 +74,10 @@ def create_chatbot(
         icon=payload.icon,
         tone=payload.tone,
         welcome_message=payload.welcome_message,
-        custom_rules=payload.custom_rules
+        custom_rules=payload.custom_rules,
+        lead_form_enabled=payload.lead_form_enabled,
+        lead_form_fields=payload.lead_form_fields,
+        lead_form_title=payload.lead_form_title,
     )
 
     db.add(chatbot)

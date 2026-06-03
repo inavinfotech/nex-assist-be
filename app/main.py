@@ -24,6 +24,8 @@ from app.routers import (
     super_admin,
     billing,
     admin_knowledge,
+    admin_leads,
+    widget_lead,
 )
 
 logger = get_logger("nexassist.main")
@@ -35,6 +37,26 @@ try:
     from sqlalchemy import text
     with engine.begin() as conn:
         conn.execute(text("ALTER TABLE usage_logs ADD COLUMN response_type VARCHAR DEFAULT 'standard'"))
+except Exception:
+    pass
+
+# Ensure chatbots table has lead form columns
+try:
+    from sqlalchemy import text as _text
+    with engine.begin() as conn:
+        conn.execute(_text("ALTER TABLE chatbots ADD COLUMN lead_form_enabled BOOLEAN DEFAULT 0"))
+except Exception:
+    pass
+
+try:
+    with engine.begin() as conn:
+        conn.execute(_text("ALTER TABLE chatbots ADD COLUMN lead_form_fields TEXT DEFAULT '[\"name\",\"email\"]'"))
+except Exception:
+    pass
+
+try:
+    with engine.begin() as conn:
+        conn.execute(_text("ALTER TABLE chatbots ADD COLUMN lead_form_title VARCHAR DEFAULT 'Before we start, tell us about yourself'"))
 except Exception:
     pass
 
@@ -99,6 +121,8 @@ app.include_router(admin_usage.router)
 app.include_router(super_admin.router)
 app.include_router(billing.router)
 app.include_router(admin_knowledge.router)
+app.include_router(admin_leads.router)
+app.include_router(widget_lead.router)
 
 # CORS
 origins = json.loads(settings.ALLOWED_ORIGINS)

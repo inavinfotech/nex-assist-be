@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Boolean, Integer, Float, String, Text, DateTime, ForeignKey
+from sqlalchemy import Column, Boolean, Integer, Float, String, Text, DateTime, ForeignKey, JSON
 from sqlalchemy.orm import relationship
 from datetime import datetime
 import uuid
@@ -60,12 +60,18 @@ class Chatbot(Base):
     welcome_message = Column(Text, default="Hi! How can I help you?")
     custom_rules = Column(Text, default="")
 
+    # Lead Form Configuration
+    lead_form_enabled = Column(Boolean, default=False)
+    lead_form_fields = Column(Text, default='["name","email"]')  # JSON list
+    lead_form_title = Column(String, default="Before we start, tell us about yourself")
+
     created_at = Column(DateTime, default=datetime.utcnow)
 
     company = relationship("Company", back_populates="chatbots")
     api_keys = relationship("APIKey", back_populates="chatbot")
     faqs = relationship("FAQ", back_populates="chatbot", cascade="all, delete-orphan")
     knowledge_sources = relationship("KnowledgeSource", back_populates="chatbot", cascade="all, delete-orphan")
+    leads = relationship("Lead", back_populates="chatbot", cascade="all, delete-orphan")
 
 
 class APIKey(Base):
@@ -160,3 +166,22 @@ class KnowledgeSource(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     chatbot = relationship("Chatbot", back_populates="knowledge_sources")
+
+
+class Lead(Base):
+    __tablename__ = "leads"
+
+    id = Column(String, primary_key=True, default=generate_prefixed_id("ld"))
+    chatbot_id = Column(String, ForeignKey("chatbots.id", ondelete="CASCADE"), nullable=False)
+    company_id = Column(String, ForeignKey("companies.id"), nullable=False)
+    session_id = Column(String, nullable=True)
+
+    name = Column(String, nullable=True)
+    email = Column(String, nullable=True)
+    phone = Column(String, nullable=True)
+    company_name = Column(String, nullable=True)
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    chatbot = relationship("Chatbot", back_populates="leads")
+    company = relationship("Company")
