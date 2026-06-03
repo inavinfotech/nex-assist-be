@@ -71,16 +71,20 @@ def usage_logs(
             }
             
             # Fetch user message closest in time within the same session
-            user_msgs = (
-                tenant_db.query(Message)
-                .filter(Message.session_id == log.session_id, Message.sender == "user")
-                .all()
-            )
-            if user_msgs:
-                closest = min(user_msgs, key=lambda m: abs((m.created_at - log.created_at).total_seconds()))
-                log_dict["user_message"] = closest.message
+            if log.response_type == "lead":
+                log_dict["user_message"] = "Lead Form Submitted"
+            else:
+                user_msgs = (
+                    tenant_db.query(Message)
+                    .filter(Message.session_id == log.session_id, Message.sender == "user")
+                    .all()
+                )
+                if user_msgs:
+                    closest = min(user_msgs, key=lambda m: abs((m.created_at - log.created_at).total_seconds()))
+                    log_dict["user_message"] = closest.message
                 
             result.append(log_dict)
+
     finally:
         tenant_db.close()
         

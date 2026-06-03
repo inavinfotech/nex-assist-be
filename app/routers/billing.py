@@ -34,9 +34,11 @@ def get_pricing_info(
     """Retrieve credit pricing settings for company admin overview."""
     price = float(get_setting(db, "price_per_credit", "1.0"))
     messages = int(get_setting(db, "messages_per_credit", "1"))
+    credits_per_lead = float(get_setting(db, "credits_per_lead", "1.0"))
     return {
         "price_per_credit": price,
-        "messages_per_credit": messages
+        "messages_per_credit": messages,
+        "credits_per_lead": credits_per_lead
     }
 
 

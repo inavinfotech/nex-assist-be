@@ -92,7 +92,7 @@ class UsageLog(Base):
     company_id = Column(String, index=True, nullable=False)
     chatbot_id = Column(String, index=True, nullable=False)
     session_id = Column(String, nullable=False)
-    messages = Column(Integer, default=1)
+    messages = Column(Float, default=1.0)
     latency_ms = Column(Integer)
     response_type = Column(String, default="standard")  # standard | faq
     created_at = Column(DateTime, default=datetime.utcnow)

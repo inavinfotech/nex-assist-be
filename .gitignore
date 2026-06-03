@@ -21,7 +21,7 @@ ENV/
 # -------------------------
 NexaDB/*.db
 NexaDB/tenants/*.db
-NexaDB/chroma/*.sqlite3
+NexaDB/chroma
 
 # -------------------------
 # Environment Files

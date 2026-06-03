@@ -2,7 +2,7 @@ import json
 from fastapi import APIRouter, Depends, HTTPException
 from app.dependencies.widget import get_widget_context
 from app.schemas.lead import LeadSubmitRequest, LeadResponse
-from app.models import Lead
+from app.models import Lead, UsageLog
 from app.utils.settings import get_setting
 
 router = APIRouter(prefix="/widget/lead", tags=["Widget"])
@@ -60,11 +60,20 @@ def submit_lead(
 
     db.add(lead)
 
-    # Deduct credits for the lead capture
+    # Deduct credits for the lead capture and write usage log
     if credits_per_lead > 0:
         company.credits_balance -= credits_per_lead
         if company.credits_balance < 0:
             company.credits_balance = 0.0
+        
+        usage = UsageLog(
+            company_id=company.id,
+            chatbot_id=chatbot.id,
+            session_id=data.session_id or f"lead_{lead.id}",
+            messages=credits_per_lead,
+            response_type="lead"
+        )
+        db.add(usage)
 
     db.commit()
     db.refresh(lead)
