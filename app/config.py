@@ -17,6 +17,9 @@ class Settings(BaseSettings):
 
     ALLOWED_ORIGINS: str
     ENVIRONMENT: str
+    PAYMENT_PORTAL_URL: str = "http://localhost:8080/api/v1"
+    PAYMENT_PORTAL_APP_KEY: str = ""
+    PAYMENT_PORTAL_APP_SECRET: str = ""
 
     # RAG Configuration
     CHROMA_DB_FOLDER: str = "NexaDB/chroma"

@@ -3,16 +3,19 @@ from sqlalchemy.orm import Session
 from typing import List
 
 from app.dependencies.database import get_db
-from app.models import Chatbot, Company, APIKey, FAQ
+from app.models import Chatbot, Company, APIKey, FAQ, UnansweredQuestion, UsageLog
 from app.utils.api_key import generate_api_key
 from app.dependencies.auth import get_current_company
+from app.utils.settings import get_setting
 from app.schemas.chatbot_admin import (
     ChatbotCreateRequest, 
     ChatbotUpdateRequest, 
     ChatbotResponse,
     FAQCreateRequest,
     FAQResponse,
-    FAQUpdateRequest
+    FAQUpdateRequest,
+    UnansweredQuestionResponse,
+    UnansweredConvertRequest
 )
 
 router = APIRouter(prefix="/admin/chatbots", tags=["Admin Chatbots"])
@@ -61,10 +64,28 @@ def create_chatbot(
     limit = company.max_chatbots if company.max_chatbots is not None else 2
     
     if current_count >= limit:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Chatbot limit reached. Your plan allows max {limit} chatbots."
-        )
+        credits_for_extra_chatbot = float(get_setting(db, "credits_for_extra_chatbot", "50.0"))
+        if credits_for_extra_chatbot > 0:
+            if company.credits_balance < credits_for_extra_chatbot:
+                raise HTTPException(
+                    status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                    detail=f"Chatbot limit reached. Unlocking an extra chatbot costs {credits_for_extra_chatbot} credits, but your balance is insufficient. Please recharge."
+                )
+            company.credits_balance -= credits_for_extra_chatbot
+            company.max_chatbots = limit + 1
+            usage = UsageLog(
+                company_id=company_id,
+                chatbot_id="system",
+                session_id=f"extra_chatbot_{company_id}",
+                messages=credits_for_extra_chatbot,
+                response_type="extra_chatbot"
+            )
+            db.add(usage)
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Chatbot limit reached. Your plan allows max {limit} chatbots."
+            )
 
     chatbot = Chatbot(
         company_id=company_id,
@@ -364,6 +385,149 @@ def update_chatbot_faq(
     db.refresh(faq)
 
     return faq
+
+
+# ==========================================
+# Chatbot Unanswered Questions Management
+# ==========================================
+
+@router.get("/{chatbot_id}/unanswered", response_model=List[UnansweredQuestionResponse])
+def list_chatbot_unanswered(
+    chatbot_id: str,
+    company_id: str = Depends(get_current_company),
+    db: Session = Depends(get_db)
+):
+    check_company_active(company_id, db)
+
+    # Verify chatbot belongs to company
+    chatbot = (
+        db.query(Chatbot)
+        .filter(Chatbot.id == chatbot_id, Chatbot.company_id == company_id)
+        .first()
+    )
+    if not chatbot:
+        raise HTTPException(status_code=404, detail="Chatbot not found")
+
+    return (
+        db.query(UnansweredQuestion)
+        .filter(
+            UnansweredQuestion.chatbot_id == chatbot_id,
+            UnansweredQuestion.status == "pending"
+        )
+        .order_by(UnansweredQuestion.count.desc(), UnansweredQuestion.created_at.desc())
+        .all()
+    )
+
+
+@router.post("/{chatbot_id}/unanswered/{unanswered_id}/convert", response_model=FAQResponse)
+def convert_unanswered_to_faq(
+    chatbot_id: str,
+    unanswered_id: str,
+    payload: UnansweredConvertRequest,
+    company_id: str = Depends(get_current_company),
+    db: Session = Depends(get_db)
+):
+    check_company_active(company_id, db)
+
+    # Verify chatbot belongs to company
+    chatbot = (
+        db.query(Chatbot)
+        .filter(Chatbot.id == chatbot_id, Chatbot.company_id == company_id)
+        .first()
+    )
+    if not chatbot:
+        raise HTTPException(status_code=404, detail="Chatbot not found")
+
+    uq = (
+        db.query(UnansweredQuestion)
+        .filter(
+            UnansweredQuestion.id == unanswered_id,
+            UnansweredQuestion.chatbot_id == chatbot_id
+        )
+        .first()
+    )
+    if not uq:
+        raise HTTPException(status_code=404, detail="Unanswered question not found")
+
+    # Check and deduct credits for FAQ conversion
+    credits_per_faq_convert = float(get_setting(db, "credits_per_faq_convert", "1.0"))
+    company = db.query(Company).filter(Company.id == company_id).first()
+    if credits_per_faq_convert > 0 and company.credits_balance < credits_per_faq_convert:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Insufficient credits. FAQ conversion costs {credits_per_faq_convert} credits."
+        )
+
+    # Determine FAQ question and answer
+    faq_question = payload.question.strip() if (payload.question and payload.question.strip()) else uq.question
+    faq_answer = payload.answer.strip() if (payload.answer and payload.answer.strip()) else uq.ai_response
+
+    # Create FAQ
+    new_faq = FAQ(
+        chatbot_id=chatbot_id,
+        question=faq_question,
+        answer=faq_answer
+    )
+    db.add(new_faq)
+
+    # Deduct credits
+    if credits_per_faq_convert > 0:
+        company.credits_balance -= credits_per_faq_convert
+        if company.credits_balance < 0:
+            company.credits_balance = 0.0
+        usage = UsageLog(
+            company_id=company_id,
+            chatbot_id=chatbot_id,
+            session_id=f"faq_convert_{uq.id}",
+            messages=credits_per_faq_convert,
+            response_type="faq_conversion"
+        )
+        db.add(usage)
+
+    # Update unanswered question status
+    uq.status = "converted"
+
+    db.commit()
+    db.refresh(new_faq)
+
+    return new_faq
+
+
+@router.delete("/{chatbot_id}/unanswered/{unanswered_id}")
+def delete_unanswered_question(
+    chatbot_id: str,
+    unanswered_id: str,
+    company_id: str = Depends(get_current_company),
+    db: Session = Depends(get_db)
+):
+    check_company_active(company_id, db)
+
+    # Verify chatbot belongs to company
+    chatbot = (
+        db.query(Chatbot)
+        .filter(Chatbot.id == chatbot_id, Chatbot.company_id == company_id)
+        .first()
+    )
+    if not chatbot:
+        raise HTTPException(status_code=404, detail="Chatbot not found")
+
+    uq = (
+        db.query(UnansweredQuestion)
+        .filter(
+            UnansweredQuestion.id == unanswered_id,
+            UnansweredQuestion.chatbot_id == chatbot_id
+        )
+        .first()
+    )
+    if not uq:
+        raise HTTPException(status_code=404, detail="Unanswered question not found")
+
+    # Delete unanswered question
+    db.delete(uq)
+    db.commit()
+
+    return {"status": "deleted"}
+
 
 
 

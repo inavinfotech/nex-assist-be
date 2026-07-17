@@ -26,6 +26,7 @@ from app.routers import (
     admin_knowledge,
     admin_leads,
     widget_lead,
+    admin_coupons,
 )
 
 logger = get_logger("nexassist.main")
@@ -57,6 +58,21 @@ except Exception:
 try:
     with engine.begin() as conn:
         conn.execute(_text("ALTER TABLE chatbots ADD COLUMN lead_form_title VARCHAR DEFAULT 'Before we start, tell us about yourself'"))
+except Exception:
+    pass
+
+# Ensure payment_records has GST columns
+try:
+    from sqlalchemy import text as _text
+    with engine.begin() as conn:
+        conn.execute(_text("ALTER TABLE payment_records ADD COLUMN gst_rate INTEGER DEFAULT 18"))
+except Exception:
+    pass
+
+try:
+    from sqlalchemy import text as _text
+    with engine.begin() as conn:
+        conn.execute(_text("ALTER TABLE payment_records ADD COLUMN gst_amount INTEGER DEFAULT 0"))
 except Exception:
     pass
 
@@ -123,6 +139,7 @@ app.include_router(billing.router)
 app.include_router(admin_knowledge.router)
 app.include_router(admin_leads.router)
 app.include_router(widget_lead.router)
+app.include_router(admin_coupons.router)
 
 # CORS
 origins = json.loads(settings.ALLOWED_ORIGINS)

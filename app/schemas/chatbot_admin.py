@@ -54,8 +54,6 @@ class FAQUpdateRequest(BaseModel):
     answer: str
 
 
-
-
 class FAQResponse(BaseModel):
     id: str
     chatbot_id: str
@@ -64,5 +62,26 @@ class FAQResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+from datetime import datetime
+
+class UnansweredQuestionResponse(BaseModel):
+    id: str
+    chatbot_id: str
+    question: str
+    ai_response: str
+    count: int
+    status: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class UnansweredConvertRequest(BaseModel):
+    question: Optional[str] = None
+    answer: Optional[str] = None
+
 
 

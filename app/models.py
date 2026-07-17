@@ -72,6 +72,7 @@ class Chatbot(Base):
     faqs = relationship("FAQ", back_populates="chatbot", cascade="all, delete-orphan")
     knowledge_sources = relationship("KnowledgeSource", back_populates="chatbot", cascade="all, delete-orphan")
     leads = relationship("Lead", back_populates="chatbot", cascade="all, delete-orphan")
+    unanswered_questions = relationship("UnansweredQuestion", back_populates="chatbot", cascade="all, delete-orphan")
 
 
 class APIKey(Base):
@@ -185,3 +186,88 @@ class Lead(Base):
 
     chatbot = relationship("Chatbot", back_populates="leads")
     company = relationship("Company")
+
+
+class UnansweredQuestion(Base):
+    __tablename__ = "unanswered_questions"
+
+    id = Column(String, primary_key=True, default=generate_prefixed_id("uq"))
+    chatbot_id = Column(String, ForeignKey("chatbots.id", ondelete="CASCADE"), nullable=False)
+    question = Column(String, nullable=False)
+    ai_response = Column(Text, nullable=False)
+    count = Column(Integer, default=1, nullable=False)
+    status = Column(String, default="pending", nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    chatbot = relationship("Chatbot", back_populates="unanswered_questions")
+
+
+class PaymentRecord(Base):
+    __tablename__ = "payment_records"
+
+    id = Column(String, primary_key=True, default=generate_prefixed_id("pay"))
+    company_id = Column(String, ForeignKey("companies.id"), nullable=False)
+
+    # What was purchased
+    credits_purchased = Column(Integer, nullable=False)
+    purpose = Column(String, default="credit_purchase")
+
+    # Pricing breakdown
+    base_amount = Column(Integer, nullable=False)       # Before any discounts (paise)
+    volume_discount = Column(Integer, default=0)        # Volume discount amount (paise)
+    coupon_discount = Column(Integer, default=0)        # Coupon discount amount (paise)
+    gst_rate = Column(Integer, default=18)              # GST percentage (e.g. 18)
+    gst_amount = Column(Integer, default=0)             # GST amount in paise
+    final_amount = Column(Integer, nullable=False)      # What user actually paid (paise)
+    currency = Column(String, default="INR")
+
+    # Razorpay references
+    razorpay_order_id = Column(String, unique=True, index=True, nullable=True)
+    razorpay_payment_id = Column(String, nullable=True)
+
+    # Coupon
+    coupon_code = Column(String, nullable=True)
+
+    # Status: pending, paid, failed, cancelled
+    status = Column(String, default="pending")
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+    paid_at = Column(DateTime, nullable=True)
+
+    company = relationship("Company", backref="payment_records")
+
+
+class Coupon(Base):
+    __tablename__ = "coupons"
+
+    id = Column(String, primary_key=True, default=generate_prefixed_id("cpn"))
+    code = Column(String, unique=True, index=True, nullable=False)
+    description = Column(String, nullable=True)
+    discount_type = Column(String, nullable=False)       # "percentage" | "flat"
+    discount_value = Column(Integer, nullable=False)      # 20 (%) or 20000 (paise)
+    max_discount_amount = Column(Integer, nullable=True)  # Cap for % (paise)
+    min_order_amount = Column(Integer, default=0)         # Min order (paise)
+    max_uses = Column(Integer, nullable=True)             # NULL = unlimited
+    max_uses_per_user = Column(Integer, default=1)
+    current_uses = Column(Integer, default=0)
+    is_active = Column(Boolean, default=True)
+    valid_from = Column(DateTime, default=datetime.utcnow)
+    valid_until = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    usages = relationship("CouponUsage", back_populates="coupon", cascade="all, delete-orphan")
+
+
+class CouponUsage(Base):
+    __tablename__ = "coupon_usages"
+
+    id = Column(String, primary_key=True, default=generate_prefixed_id("cu"))
+    coupon_id = Column(String, ForeignKey("coupons.id"), nullable=False)
+    company_id = Column(String, ForeignKey("companies.id"), nullable=False)
+    payment_record_id = Column(String, ForeignKey("payment_records.id"), nullable=True)
+    discount_applied = Column(Integer, nullable=False)
+    used_at = Column(DateTime, default=datetime.utcnow)
+
+    coupon = relationship("Coupon", back_populates="usages")
+    company = relationship("Company")
+

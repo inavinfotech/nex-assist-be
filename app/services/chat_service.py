@@ -183,6 +183,37 @@ def handle_chat(
         )
 
         master_db.add(usage)
+
+        if response_type == "standard":
+            try:
+                from app.models import UnansweredQuestion
+                from datetime import datetime
+                existing_uq = (
+                    master_db.query(UnansweredQuestion)
+                    .filter(
+                        UnansweredQuestion.chatbot_id == chatbot.id,
+                        UnansweredQuestion.question == message.strip(),
+                        UnansweredQuestion.status == "pending"
+                    )
+                    .first()
+                )
+                if existing_uq:
+                    existing_uq.count += 1
+                    existing_uq.ai_response = reply
+                    existing_uq.created_at = datetime.utcnow()
+                else:
+                    new_uq = UnansweredQuestion(
+                        chatbot_id=chatbot.id,
+                        question=message.strip(),
+                        ai_response=reply,
+                        count=1,
+                        status="pending"
+                    )
+                    master_db.add(new_uq)
+            except Exception as uq_err:
+                import logging
+                logging.getLogger("nexassist.chat").error(f"Failed to log unanswered question: {uq_err}")
+
         master_db.commit()
 
         return reply, session_id

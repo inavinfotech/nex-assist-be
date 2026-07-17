@@ -11,7 +11,8 @@ from typing import List
 
 from app.dependencies.database import get_db
 from app.dependencies.auth import get_current_company
-from app.models import Chatbot, Company, KnowledgeSource
+from app.models import Chatbot, Company, KnowledgeSource, UsageLog
+from app.utils.settings import get_setting
 from app.schemas.knowledge import (
     KnowledgeURLRequest,
     KnowledgeSourceResponse,
@@ -141,6 +142,15 @@ def add_knowledge_url(
     if existing:
         raise HTTPException(status_code=400, detail="This URL has already been added.")
 
+    # Check and deduct credits for URL ingestion
+    credits_per_url = float(get_setting(db, "credits_per_url", "2.0"))
+    company = db.query(Company).filter(Company.id == company_id).first()
+    if credits_per_url > 0 and company.credits_balance < credits_per_url:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Insufficient credits. URL ingestion costs {credits_per_url} credits."
+        )
+
     source = KnowledgeSource(
         chatbot_id=chatbot_id,
         source_type="url",
@@ -148,6 +158,22 @@ def add_knowledge_url(
         status="pending",
     )
     db.add(source)
+    db.flush()
+    
+    # Deduct credits
+    if credits_per_url > 0:
+        company.credits_balance -= credits_per_url
+        if company.credits_balance < 0:
+            company.credits_balance = 0.0
+        usage = UsageLog(
+            company_id=company_id,
+            chatbot_id=chatbot_id,
+            session_id=f"url_{source.id}",
+            messages=credits_per_url,
+            response_type="url"
+        )
+        db.add(usage)
+        
     db.commit()
     db.refresh(source)
 
@@ -206,6 +232,15 @@ def upload_knowledge_file(
             detail=f"File too large. Maximum size: {settings.MAX_UPLOAD_SIZE_MB}MB",
         )
 
+    # Check and deduct credits for document upload
+    credits_per_upload = float(get_setting(db, "credits_per_upload", "5.0"))
+    company = db.query(Company).filter(Company.id == company_id).first()
+    if credits_per_upload > 0 and company.credits_balance < credits_per_upload:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=f"Insufficient credits. Document upload costs {credits_per_upload} credits."
+        )
+
     # Save file to disk
     upload_dir = os.path.join(settings.UPLOADS_FOLDER, str(company_id), str(chatbot_id))
     os.makedirs(upload_dir, exist_ok=True)
@@ -228,6 +263,22 @@ def upload_knowledge_file(
         status="pending",
     )
     db.add(source)
+    db.flush()
+
+    # Deduct credits
+    if credits_per_upload > 0:
+        company.credits_balance -= credits_per_upload
+        if company.credits_balance < 0:
+            company.credits_balance = 0.0
+        usage = UsageLog(
+            company_id=company_id,
+            chatbot_id=chatbot_id,
+            session_id=f"upload_{source.id}",
+            messages=credits_per_upload,
+            response_type="upload"
+        )
+        db.add(usage)
+
     db.commit()
     db.refresh(source)
 
