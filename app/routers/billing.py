@@ -19,6 +19,9 @@ from app.schemas.billing import (
 )
 from app.utils.settings import get_setting
 from app.services import payment_service
+from app.utils.logger import get_logger
+
+logger = get_logger("nexassist.routers.billing")
 
 router = APIRouter(prefix="/admin/billing", tags=["Billing"])
 
@@ -235,9 +238,15 @@ async def initiate_payment(
         # Mark payment record as failed
         payment_record.status = "failed"
         db.commit()
+        logger.error(f"Payment Portal order creation failed: {str(e)}", exc_info=True)
+        error_msg = str(e)
+        if any(term in error_msg.lower() for term in ["connection", "connect", "unreachable", "refused", "timeout"]):
+            friendly_detail = "Unable to connect to the payment gateway. Please check your internet connection or try again in a few moments."
+        else:
+            friendly_detail = f"Order creation failed: {error_msg}"
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Payment Portal order creation failed: {str(e)}"
+            detail=friendly_detail
         )
 
     # Save Razorpay order id to payment record
@@ -291,9 +300,15 @@ async def verify_payment(
     except Exception as e:
         payment_record.status = "failed"
         db.commit()
+        logger.error(f"Payment verification failed: {str(e)}", exc_info=True)
+        error_msg = str(e)
+        if any(term in error_msg.lower() for term in ["connection", "connect", "unreachable", "refused", "timeout"]):
+            friendly_detail = "Unable to verify payment due to a network connection issue. Please check your internet connection or try again later."
+        else:
+            friendly_detail = f"Payment verification failed: {error_msg}"
         raise HTTPException(
             status_code=400,
-            detail=f"Payment verification failed: {str(e)}"
+            detail=friendly_detail
         )
 
     if not verification.get("success"):
