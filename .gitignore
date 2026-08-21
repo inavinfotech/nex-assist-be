@@ -19,9 +19,9 @@ ENV/
 # -------------------------
 # SQLite Databases (Multi-Tenant)
 # -------------------------
-NexaDB/*.db
-NexaDB/tenants/*.db
-NexaDB/chroma
+db/*.db
+db/tenants/*.db
+db/chroma
 
 # -------------------------
 # Environment Files
