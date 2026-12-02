@@ -1,8 +1,9 @@
 import json
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import case
 from app.dependencies.widget import get_widget_context
 from app.schemas.lead import LeadSubmitRequest, LeadResponse
-from app.models import Lead, UsageLog
+from app.models import Company, Lead, UsageLog
 from app.utils.settings import get_setting
 
 router = APIRouter(prefix="/widget/lead", tags=["Widget"])
@@ -59,13 +60,20 @@ def submit_lead(
     )
 
     db.add(lead)
+    db.flush()
 
     # Deduct credits for the lead capture and write usage log
     if credits_per_lead > 0:
-        company.credits_balance -= credits_per_lead
-        if company.credits_balance < 0:
-            company.credits_balance = 0.0
-        
+        db.query(Company).filter(Company.id == company.id).update(
+            {
+                Company.credits_balance: case(
+                    (Company.credits_balance > credits_per_lead, Company.credits_balance - credits_per_lead),
+                    else_=0.0,
+                )
+            },
+            synchronize_session="fetch",
+        )
+
         usage = UsageLog(
             company_id=company.id,
             chatbot_id=chatbot.id,

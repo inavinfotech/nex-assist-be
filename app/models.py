@@ -36,8 +36,8 @@ class Company(Base):
 
     created_at = Column(DateTime, default=datetime.utcnow)
 
-    chatbots = relationship("Chatbot", back_populates="company")
-    transactions = relationship("Transaction", back_populates="company")
+    chatbots = relationship("Chatbot", back_populates="company", cascade="all, delete-orphan")
+    transactions = relationship("Transaction", back_populates="company", cascade="all, delete-orphan")
     is_active = Column(Boolean, default=True)
 
 
@@ -68,7 +68,7 @@ class Chatbot(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     company = relationship("Company", back_populates="chatbots")
-    api_keys = relationship("APIKey", back_populates="chatbot")
+    api_keys = relationship("APIKey", back_populates="chatbot", cascade="all, delete-orphan")
     faqs = relationship("FAQ", back_populates="chatbot", cascade="all, delete-orphan")
     knowledge_sources = relationship("KnowledgeSource", back_populates="chatbot", cascade="all, delete-orphan")
     leads = relationship("Lead", back_populates="chatbot", cascade="all, delete-orphan")
@@ -79,7 +79,7 @@ class APIKey(Base):
     __tablename__ = "api_keys"
 
     id = Column(String, primary_key=True, default=generate_prefixed_id("key"))
-    chatbot_id = Column(String, ForeignKey("chatbots.id"), nullable=False)
+    chatbot_id = Column(String, ForeignKey("chatbots.id", ondelete="CASCADE"), nullable=False)
     key = Column(String, unique=True, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -270,4 +270,27 @@ class CouponUsage(Base):
 
     coupon = relationship("Coupon", back_populates="usages")
     company = relationship("Company")
+
+
+class ChatSession(Base):
+    __tablename__ = "sessions"
+
+    id = Column(String, primary_key=True)
+    company_id = Column(String, ForeignKey("companies.id", ondelete="CASCADE"), index=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    messages = relationship("Message", back_populates="session", cascade="all, delete-orphan")
+
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    id = Column(String, primary_key=True, default=generate_prefixed_id("msg"))
+    company_id = Column(String, ForeignKey("companies.id", ondelete="CASCADE"), index=True, nullable=False)
+    session_id = Column(String, ForeignKey("sessions.id", ondelete="CASCADE"), index=True, nullable=False)
+    sender = Column(String, nullable=False)
+    message = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+    session = relationship("ChatSession", back_populates="messages")
 

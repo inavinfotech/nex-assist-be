@@ -5,7 +5,6 @@ from app.models import Company, Chatbot, APIKey, Transaction
 from app.schemas.auth import SignupRequest, LoginRequest, TokenResponse
 from app.utils.security import hash_password, verify_password, create_access_token
 from app.utils.api_key import generate_api_key
-from app.database_tenant import get_tenant_db
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -54,9 +53,6 @@ def signup(data: SignupRequest, db: Session = Depends(get_db)):
     company.max_chatbots = 2
     company.max_api_keys_per_chatbot = 2
     db.commit()
-
-    # Initialize tenant database
-    get_tenant_db(company.id)
 
     token = create_access_token({
         "company_id": company.id,

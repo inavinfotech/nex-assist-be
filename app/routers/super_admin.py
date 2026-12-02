@@ -4,7 +4,7 @@ import json
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
-from sqlalchemy import func
+from sqlalchemy import func, cast, Date
 from pydantic import BaseModel
 from typing import Optional, List
 from app.dependencies.database import get_db
@@ -89,14 +89,20 @@ def system_daily_usage(
     _=Depends(get_super_admin),
     db: Session = Depends(get_db)
 ):
-    date_col = func.strftime("%Y-%m-%d", UsageLog.created_at).label("date")
+    date_col = cast(UsageLog.created_at, Date).label("date")
     rows = (
         db.query(date_col, func.count(UsageLog.id).label("messages"))
         .group_by(date_col)
         .order_by(date_col)
         .all()
     )
-    return [{"date": r.date, "messages": r.messages} for r in rows]
+    return [
+        {
+            "date": r.date.isoformat() if hasattr(r.date, "isoformat") else r.date,
+            "messages": r.messages,
+        }
+        for r in rows
+    ]
 
 
 class CompanyLimitsUpdate(BaseModel):

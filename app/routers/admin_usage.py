@@ -1,12 +1,11 @@
+from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func, cast, Date
 
 from app.dependencies.database import get_db
-from app.models import UsageLog, Chatbot, Company
+from app.models import UsageLog, Chatbot, Company, Message
 from app.dependencies.auth import get_target_company
-from app.database_tenant import get_tenant_db
-from app.models_tenant import Message
 
 router = APIRouter(prefix="/admin/usage", tags=["Admin - Usage"])
 
@@ -23,11 +22,12 @@ def credits_usage(
         or 0
     )
 
+    thirty_days_ago = datetime.utcnow() - timedelta(days=30)
     last_30_days = (
         db.query(func.sum(UsageLog.messages))
         .filter(
             UsageLog.company_id == company_id,
-            UsageLog.created_at >= func.datetime("now", "-30 days")
+            UsageLog.created_at >= thirty_days_ago
         )
         .scalar()
         or 0
@@ -54,40 +54,46 @@ def usage_logs(
         .all()
     )
 
-    tenant_db = get_tenant_db(company_id)
-    result = []
-    try:
-        for log in logs:
-            log_dict = {
-                "id": log.id,
-                "company_id": log.company_id,
-                "chatbot_id": log.chatbot_id,
-                "session_id": log.session_id,
-                "messages": log.messages,
-                "latency_ms": log.latency_ms,
-                "response_type": log.response_type or "standard",
-                "created_at": log.created_at,
-                "user_message": "Unknown"
-            }
-            
-            # Fetch user message closest in time within the same session
-            if log.response_type == "lead":
-                log_dict["user_message"] = "Lead Form Submitted"
-            else:
-                user_msgs = (
-                    tenant_db.query(Message)
-                    .filter(Message.session_id == log.session_id, Message.sender == "user")
-                    .all()
-                )
-                if user_msgs:
-                    closest = min(user_msgs, key=lambda m: abs((m.created_at - log.created_at).total_seconds()))
-                    log_dict["user_message"] = closest.message
-                
-            result.append(log_dict)
+    session_ids = list({log.session_id for log in logs if log.response_type != "lead"})
+    messages_by_session = {}
+    if session_ids:
+        user_msgs = (
+            db.query(Message)
+            .filter(
+                Message.company_id == company_id,
+                Message.session_id.in_(session_ids),
+                Message.sender == "user",
+            )
+            .all()
+        )
+        for msg in user_msgs:
+            messages_by_session.setdefault(msg.session_id, []).append(msg)
 
-    finally:
-        tenant_db.close()
-        
+    result = []
+    for log in logs:
+        log_dict = {
+            "id": log.id,
+            "company_id": log.company_id,
+            "chatbot_id": log.chatbot_id,
+            "session_id": log.session_id,
+            "messages": log.messages,
+            "latency_ms": log.latency_ms,
+            "response_type": log.response_type or "standard",
+            "created_at": log.created_at,
+            "user_message": "Unknown"
+        }
+
+        # Fetch user message closest in time within the same session
+        if log.response_type == "lead":
+            log_dict["user_message"] = "Lead Form Submitted"
+        else:
+            session_msgs = messages_by_session.get(log.session_id)
+            if session_msgs:
+                closest = min(session_msgs, key=lambda m: abs((m.created_at - log.created_at).total_seconds()))
+                log_dict["user_message"] = closest.message
+
+        result.append(log_dict)
+
     return result
 
 
@@ -96,10 +102,7 @@ def daily_usage(
     company_id: str = Depends(get_target_company),
     db: Session = Depends(get_db),
 ):
-    date_col = func.strftime(
-        "%Y-%m-%d",
-        UsageLog.created_at
-    ).label("date")
+    date_col = cast(UsageLog.created_at, Date).label("date")
 
     rows = (
         db.query(
@@ -114,7 +117,7 @@ def daily_usage(
 
     return [
         {
-            "date": r.date,
+            "date": r.date.isoformat() if hasattr(r.date, "isoformat") else r.date,
             "messages": r.messages,
         }
         for r in rows
@@ -133,7 +136,7 @@ def chatbot_usage(
         )
         .join(UsageLog, UsageLog.chatbot_id == Chatbot.id)
         .filter(UsageLog.company_id == company_id)
-        .group_by(Chatbot.id)
+        .group_by(Chatbot.id, Chatbot.name)
         .all()
     )
 

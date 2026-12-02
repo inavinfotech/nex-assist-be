@@ -65,6 +65,7 @@ packaging==26.2
 passlib==1.7.4
 propcache==0.5.2
 protobuf==6.33.6
+psycopg2-binary==2.9.13
 pyasn1==0.6.1
 pybase64==1.4.3
 pycparser==2.23

@@ -31,50 +31,26 @@ from app.routers import (
 
 logger = get_logger("nexassist.main")
 
+from sqlalchemy import inspect, text
+
 models.Base.metadata.create_all(bind=engine)
 
-# Ensure usage_logs table has response_type column
-try:
-    from sqlalchemy import text
-    with engine.begin() as conn:
-        conn.execute(text("ALTER TABLE usage_logs ADD COLUMN response_type VARCHAR DEFAULT 'standard'"))
-except Exception:
-    pass
 
-# Ensure chatbots table has lead form columns
-try:
-    from sqlalchemy import text as _text
-    with engine.begin() as conn:
-        conn.execute(_text("ALTER TABLE chatbots ADD COLUMN lead_form_enabled BOOLEAN DEFAULT 0"))
-except Exception:
-    pass
+def _ensure_column(table_name: str, column_name: str, ddl_sql: str):
+    inspector = inspect(engine)
+    existing_cols = {col["name"] for col in inspector.get_columns(table_name)}
+    if column_name not in existing_cols:
+        with engine.begin() as conn:
+            conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {ddl_sql}"))
 
-try:
-    with engine.begin() as conn:
-        conn.execute(_text("ALTER TABLE chatbots ADD COLUMN lead_form_fields TEXT DEFAULT '[\"name\",\"email\"]'"))
-except Exception:
-    pass
 
-try:
-    with engine.begin() as conn:
-        conn.execute(_text("ALTER TABLE chatbots ADD COLUMN lead_form_title VARCHAR DEFAULT 'Before we start, tell us about yourself'"))
-except Exception:
-    pass
-
-# Ensure payment_records has GST columns
-try:
-    from sqlalchemy import text as _text
-    with engine.begin() as conn:
-        conn.execute(_text("ALTER TABLE payment_records ADD COLUMN gst_rate INTEGER DEFAULT 18"))
-except Exception:
-    pass
-
-try:
-    from sqlalchemy import text as _text
-    with engine.begin() as conn:
-        conn.execute(_text("ALTER TABLE payment_records ADD COLUMN gst_amount INTEGER DEFAULT 0"))
-except Exception:
-    pass
+_bool_default_false = "0" if settings.DATABASE_URL.startswith("sqlite") else "FALSE"
+_ensure_column("usage_logs", "response_type", "VARCHAR DEFAULT 'standard'")
+_ensure_column("chatbots", "lead_form_enabled", f"BOOLEAN DEFAULT {_bool_default_false}")
+_ensure_column("chatbots", "lead_form_fields", "TEXT DEFAULT '[\"name\",\"email\"]'")
+_ensure_column("chatbots", "lead_form_title", "VARCHAR DEFAULT 'Before we start, tell us about yourself'")
+_ensure_column("payment_records", "gst_rate", "INTEGER DEFAULT 18")
+_ensure_column("payment_records", "gst_amount", "INTEGER DEFAULT 0")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

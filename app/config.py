@@ -9,7 +9,6 @@ COMPANY_WINDOW = 60       # seconds
 class Settings(BaseSettings):
     DATABASE_URL: str
     SECRET_KEY: str
-    TENANT_DATABASE_FOLDER: str = "NexaDB/tenants"
     OPENAI_API_KEY: str | None = None
 
     SUPER_ADMIN_EMAIL: str
