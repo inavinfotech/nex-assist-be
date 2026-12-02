@@ -4,9 +4,9 @@ from typing import Optional
 class CompanyUpdateRequest(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=100)
     industry: Optional[str] = Field(None, max_length=100)
-    description: Optional[str] = Field(None, max_length=500)
-    services: Optional[str] = Field(None, max_length=500)
-    products: Optional[str] = Field(None, max_length=500)
+    description: Optional[str] = Field(None, max_length=5000)
+    services: Optional[str] = Field(None, max_length=5000)
+    products: Optional[str] = Field(None, max_length=5000)
     support_email: Optional[EmailStr] = None
     working_hours: Optional[str] = Field(None, max_length=100)
     allowed_topics: Optional[str] = Field(None, max_length=2000)
