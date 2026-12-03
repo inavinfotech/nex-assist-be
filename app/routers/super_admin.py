@@ -1,25 +1,41 @@
 import csv
 import io
 import json
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
-from sqlalchemy import func, cast, Date
+from sqlalchemy import func, cast, Date, or_
 from pydantic import BaseModel
 from typing import Optional, List
 from app.dependencies.database import get_db
 from app.models import Company, UsageLog, Lead, PaymentRecord
 from app.dependencies.super_admin import get_super_admin
+from app.utils.pagination import paginate_query
 
 router = APIRouter(prefix="/super", tags=["Super Admin"])
 
 
 @router.get("/companies")
 def list_companies(
+    response: Response,
+    limit: Optional[int] = None,
+    offset: int = 0,
+    search: Optional[str] = None,
     _=Depends(get_super_admin),
     db: Session = Depends(get_db)
 ):
-    return db.query(Company).all()
+    query = db.query(Company)
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        query = query.filter(
+            or_(Company.name.ilike(term), Company.email.ilike(term))
+        )
+    return paginate_query(
+        query.order_by(Company.created_at.desc()),
+        response,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/companies/{company_id}")
@@ -252,15 +268,34 @@ def update_system_settings(
 
 @router.get("/leads")
 def list_global_leads(
+    response: Response,
     company_id: Optional[str] = None,
+    limit: Optional[int] = None,
+    offset: int = 0,
+    search: Optional[str] = None,
     _=Depends(get_super_admin),
     db: Session = Depends(get_db)
 ):
     query = db.query(Lead)
     if company_id:
         query = query.filter(Lead.company_id == company_id)
-    
-    leads = query.order_by(Lead.created_at.desc()).all()
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                Lead.name.ilike(term),
+                Lead.email.ilike(term),
+                Lead.phone.ilike(term),
+                Lead.company_name.ilike(term),
+            )
+        )
+
+    leads = paginate_query(
+        query.order_by(Lead.created_at.desc()),
+        response,
+        limit=limit,
+        offset=offset,
+    )
     
     result = []
     for lead in leads:
@@ -332,8 +367,12 @@ def export_global_leads(
 
 @router.get("/payments")
 def list_global_payments(
+    response: Response,
     company_id: Optional[str] = None,
     status: Optional[str] = None,
+    limit: Optional[int] = None,
+    offset: int = 0,
+    search: Optional[str] = None,
     _=Depends(get_super_admin),
     db: Session = Depends(get_db)
 ):
@@ -342,8 +381,23 @@ def list_global_payments(
         query = query.filter(PaymentRecord.company_id == company_id)
     if status:
         query = query.filter(PaymentRecord.status == status)
-    
-    payments = query.order_by(PaymentRecord.created_at.desc()).all()
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                PaymentRecord.id.ilike(term),
+                PaymentRecord.coupon_code.ilike(term),
+                PaymentRecord.razorpay_order_id.ilike(term),
+                PaymentRecord.razorpay_payment_id.ilike(term),
+            )
+        )
+
+    payments = paginate_query(
+        query.order_by(PaymentRecord.created_at.desc()),
+        response,
+        limit=limit,
+        offset=offset,
+    )
     
     result = []
     for p in payments:

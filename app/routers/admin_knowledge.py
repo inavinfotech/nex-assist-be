@@ -4,15 +4,16 @@ Allows company admins to add URLs and upload documents for RAG ingestion.
 """
 import os
 import shutil
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, BackgroundTasks, status
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, File, BackgroundTasks, status
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from typing import List
+from typing import List, Optional
 
 from app.dependencies.database import get_db
 from app.dependencies.auth import get_current_company
 from app.models import Chatbot, Company, KnowledgeSource, UsageLog
 from app.utils.settings import get_setting
+from app.utils.pagination import paginate_query
 from app.schemas.knowledge import (
     KnowledgeURLRequest,
     KnowledgeSourceResponse,
@@ -57,17 +58,22 @@ def _get_chatbot_or_404(chatbot_id: str, company_id: str, db: Session) -> Chatbo
 @router.get("/{chatbot_id}/knowledge", response_model=List[KnowledgeSourceResponse])
 def list_knowledge_sources(
     chatbot_id: str,
+    response: Response,
+    limit: Optional[int] = None,
+    offset: int = 0,
     company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db),
 ):
     """List all knowledge sources for a chatbot."""
     _get_chatbot_or_404(chatbot_id, company_id, db)
 
-    return (
+    return paginate_query(
         db.query(KnowledgeSource)
         .filter(KnowledgeSource.chatbot_id == chatbot_id)
-        .order_by(KnowledgeSource.created_at.desc())
-        .all()
+        .order_by(KnowledgeSource.created_at.desc()),
+        response,
+        limit=limit,
+        offset=offset,
     )
 
 

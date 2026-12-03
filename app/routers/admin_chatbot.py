@@ -1,12 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 
 from app.dependencies.database import get_db
 from app.models import Chatbot, Company, APIKey, FAQ, UnansweredQuestion, UsageLog
 from app.utils.api_key import generate_api_key
 from app.dependencies.auth import get_current_company
 from app.utils.settings import get_setting
+from app.utils.pagination import paginate_query
 from app.schemas.chatbot_admin import (
     ChatbotCreateRequest, 
     ChatbotUpdateRequest, 
@@ -394,6 +396,10 @@ def update_chatbot_faq(
 @router.get("/{chatbot_id}/unanswered", response_model=List[UnansweredQuestionResponse])
 def list_chatbot_unanswered(
     chatbot_id: str,
+    response: Response,
+    limit: Optional[int] = None,
+    offset: int = 0,
+    search: Optional[str] = None,
     company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
@@ -408,14 +414,24 @@ def list_chatbot_unanswered(
     if not chatbot:
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
-    return (
-        db.query(UnansweredQuestion)
-        .filter(
-            UnansweredQuestion.chatbot_id == chatbot_id,
-            UnansweredQuestion.status == "pending"
+    query = db.query(UnansweredQuestion).filter(
+        UnansweredQuestion.chatbot_id == chatbot_id,
+        UnansweredQuestion.status == "pending"
+    )
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                UnansweredQuestion.question.ilike(term),
+                UnansweredQuestion.ai_response.ilike(term),
+            )
         )
-        .order_by(UnansweredQuestion.count.desc(), UnansweredQuestion.created_at.desc())
-        .all()
+
+    return paginate_query(
+        query.order_by(UnansweredQuestion.count.desc(), UnansweredQuestion.created_at.desc()),
+        response,
+        limit=limit,
+        offset=offset,
     )
 
 

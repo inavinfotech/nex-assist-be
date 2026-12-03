@@ -1,14 +1,16 @@
 import csv
 import io
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.responses import StreamingResponse
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 
 from app.dependencies.database import get_db
 from app.dependencies.auth import get_current_company
 from app.models import Chatbot, Company, Lead
 from app.schemas.lead import LeadResponse
+from app.utils.pagination import paginate_query
 
 router = APIRouter(prefix="/admin/chatbots", tags=["Admin Leads"])
 
@@ -39,16 +41,32 @@ def _verify_chatbot_ownership(chatbot_id: str, company_id: str, db: Session) -> 
 @router.get("/{chatbot_id}/leads", response_model=List[LeadResponse])
 def list_leads(
     chatbot_id: str,
+    response: Response,
+    limit: Optional[int] = None,
+    offset: int = 0,
+    search: Optional[str] = None,
     company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db),
 ):
     _verify_chatbot_ownership(chatbot_id, company_id, db)
 
-    return (
-        db.query(Lead)
-        .filter(Lead.chatbot_id == chatbot_id)
-        .order_by(Lead.created_at.desc())
-        .all()
+    query = db.query(Lead).filter(Lead.chatbot_id == chatbot_id)
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        query = query.filter(
+            or_(
+                Lead.name.ilike(term),
+                Lead.email.ilike(term),
+                Lead.phone.ilike(term),
+                Lead.company_name.ilike(term),
+            )
+        )
+
+    return paginate_query(
+        query.order_by(Lead.created_at.desc()),
+        response,
+        limit=limit,
+        offset=offset,
     )
 
 

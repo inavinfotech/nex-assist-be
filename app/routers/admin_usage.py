@@ -1,11 +1,13 @@
 from datetime import datetime, timedelta
-from fastapi import APIRouter, Depends
+from typing import Optional
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
-from sqlalchemy import func, cast, Date
+from sqlalchemy import func, cast, Date, or_
 
 from app.dependencies.database import get_db
 from app.models import UsageLog, Chatbot, Company, Message
 from app.dependencies.auth import get_target_company
+from app.utils.pagination import paginate_query
 
 router = APIRouter(prefix="/admin/usage", tags=["Admin - Usage"])
 
@@ -40,18 +42,39 @@ def credits_usage(
 
 @router.get("/logs")
 def usage_logs(
+    response: Response,
     company_id: str = Depends(get_target_company),
     db: Session = Depends(get_db),
-    limit: int = 100,
-    offset: int = 0
+    limit: int = 25,
+    offset: int = 0,
+    search: Optional[str] = None,
 ):
-    logs = (
-        db.query(UsageLog)
-        .filter(UsageLog.company_id == company_id)
-        .order_by(UsageLog.created_at.desc())
-        .offset(offset)
-        .limit(limit)
-        .all()
+    query = db.query(UsageLog).filter(UsageLog.company_id == company_id)
+
+    if search and search.strip():
+        term = f"%{search.strip()}%"
+        matching_sessions = (
+            db.query(Message.session_id)
+            .filter(
+                Message.company_id == company_id,
+                Message.sender == "user",
+                Message.message.ilike(term),
+            )
+            .distinct()
+        )
+        query = query.filter(
+            or_(
+                UsageLog.session_id.ilike(term),
+                UsageLog.chatbot_id.ilike(term),
+                UsageLog.session_id.in_(matching_sessions),
+            )
+        )
+
+    logs = paginate_query(
+        query.order_by(UsageLog.created_at.desc()),
+        response,
+        limit=limit,
+        offset=offset,
     )
 
     session_ids = list({log.session_id for log in logs if log.response_type != "lead"})

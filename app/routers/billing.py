@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 from datetime import datetime
 from typing import List, Optional
@@ -7,6 +7,7 @@ import json
 from app.dependencies.database import get_db
 from app.dependencies.auth import get_current_company
 from app.models import Company, Transaction, PaymentRecord, Coupon, CouponUsage
+from app.utils.pagination import paginate_query
 from app.schemas.billing import (
     TransactionResponse,
     InitiatePaymentRequest,
@@ -365,13 +366,21 @@ async def verify_payment(
 
 @router.get("/payments", response_model=List[PaymentHistoryResponse])
 def get_payment_history(
+    response: Response,
+    limit: Optional[int] = None,
+    offset: int = 0,
     company_id: str = Depends(get_current_company),
     db: Session = Depends(get_db)
 ):
     """Retrieve calling company admin's payment history."""
-    records = db.query(PaymentRecord).filter(
-        PaymentRecord.company_id == company_id
-    ).order_by(PaymentRecord.created_at.desc()).all()
+    records = paginate_query(
+        db.query(PaymentRecord)
+        .filter(PaymentRecord.company_id == company_id)
+        .order_by(PaymentRecord.created_at.desc()),
+        response,
+        limit=limit,
+        offset=offset,
+    )
     
     result = []
     for r in records:
