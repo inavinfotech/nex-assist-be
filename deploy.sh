@@ -34,8 +34,8 @@ else
 fi
 
 # 4. Restart the backend systemd service
-echo "Restarting the backend service (in-nexassisit-be)..."
-sudo systemctl restart in-nexassisit-be
+echo "Restarting the backend service (in-nexassist-be)..."
+sudo systemctl restart in-nexassist-be
 
 echo "=== NexAssist Backend Deployment Completed Successfully ==="
 
