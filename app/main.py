@@ -70,6 +70,7 @@ _ensure_column("chatbots", "auto_open_delay", "INTEGER DEFAULT 0")
 _ensure_column("payment_records", "gst_rate", "INTEGER DEFAULT 18")
 _ensure_column("payment_records", "gst_amount", "INTEGER DEFAULT 0")
 _ensure_column("sessions", "chatbot_id", "VARCHAR")
+_ensure_column("sessions", "lead_id", "VARCHAR")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

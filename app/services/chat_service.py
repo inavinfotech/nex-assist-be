@@ -96,7 +96,8 @@ def handle_chat(
     chatbot: Chatbot,
     message: str,
     session_id: str | None,
-    master_db: DBSession
+    master_db: DBSession,
+    lead_id: str | None = None,
 ):
     start_time = time.perf_counter()
     # 🔒 CREDIT CHECK (HARD STOP)
@@ -119,14 +120,37 @@ def handle_chat(
                 .first()
             )
 
+        resolved_lead_id = None
+        if lead_id:
+            from app.models import Lead
+            lead_row = (
+                master_db.query(Lead.id)
+                .filter(Lead.id == lead_id, Lead.company_id == company.id)
+                .first()
+            )
+            if lead_row:
+                resolved_lead_id = lead_row[0]
+
         if not session:
             session_id = str(uuid.uuid4())
-            session = ChatSession(id=session_id, company_id=company.id, chatbot_id=chatbot.id)
+            session = ChatSession(
+                id=session_id,
+                company_id=company.id,
+                chatbot_id=chatbot.id,
+                lead_id=resolved_lead_id,
+            )
             master_db.add(session)
             master_db.commit()
-        elif not session.chatbot_id:
-            session.chatbot_id = chatbot.id
-            master_db.commit()
+        else:
+            changed = False
+            if not session.chatbot_id:
+                session.chatbot_id = chatbot.id
+                changed = True
+            if resolved_lead_id and not session.lead_id:
+                session.lead_id = resolved_lead_id
+                changed = True
+            if changed:
+                master_db.commit()
 
         history = get_session_messages(master_db, company.id, session_id)
         system_prompt = build_system_prompt(company, chatbot)

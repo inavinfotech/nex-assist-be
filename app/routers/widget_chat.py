@@ -35,7 +35,8 @@ def chat(
             chatbot=ctx["chatbot"],
             message=data.message,
             session_id=data.session_id,
-            master_db=ctx["master_db"]
+            master_db=ctx["master_db"],
+            lead_id=data.lead_id,
         )
 
         return {

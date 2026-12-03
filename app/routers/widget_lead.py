@@ -1,9 +1,10 @@
 import json
+import uuid
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import case
 from app.dependencies.widget import get_widget_context
 from app.schemas.lead import LeadSubmitRequest, LeadResponse
-from app.models import Company, Lead, UsageLog
+from app.models import Company, ChatSession, Lead, UsageLog
 from app.utils.settings import get_setting
 
 router = APIRouter(prefix="/widget/lead", tags=["Widget"])
@@ -49,10 +50,12 @@ def submit_lead(
                 detail=f"Field '{field}' is required"
             )
 
+    session_id = (data.session_id or "").strip() or str(uuid.uuid4())
+
     lead = Lead(
         chatbot_id=chatbot.id,
         company_id=company.id,
-        session_id=data.session_id,
+        session_id=session_id,
         name=data.name,
         email=data.email,
         phone=data.phone,
@@ -61,6 +64,24 @@ def submit_lead(
 
     db.add(lead)
     db.flush()
+
+    session_obj = (
+        db.query(ChatSession)
+        .filter(ChatSession.id == session_id, ChatSession.company_id == company.id)
+        .first()
+    )
+    if not session_obj:
+        session_obj = ChatSession(
+            id=session_id,
+            company_id=company.id,
+            chatbot_id=chatbot.id,
+            lead_id=lead.id,
+        )
+        db.add(session_obj)
+    else:
+        if not session_obj.chatbot_id:
+            session_obj.chatbot_id = chatbot.id
+        session_obj.lead_id = lead.id
 
     # Deduct credits for the lead capture and write usage log
     if credits_per_lead > 0:
@@ -77,7 +98,7 @@ def submit_lead(
         usage = UsageLog(
             company_id=company.id,
             chatbot_id=chatbot.id,
-            session_id=data.session_id or f"lead_{lead.id}",
+            session_id=session_id,
             messages=credits_per_lead,
             response_type="lead"
         )

@@ -52,7 +52,8 @@ def chat(
         chatbot=chatbot,
         message=data.message,
         session_id=data.session_id,
-        master_db=master_db
+        master_db=master_db,
+        lead_id=data.lead_id,
     )
 
 

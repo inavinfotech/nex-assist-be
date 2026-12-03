@@ -89,6 +89,7 @@ def list_conversations(
     response: Response,
     chatbot_id: Optional[str] = None,
     search: Optional[str] = None,
+    has_lead: Optional[bool] = None,
     limit: int = 20,
     offset: int = 0,
     company_id: str = Depends(get_current_company),
@@ -137,13 +138,25 @@ def list_conversations(
             )
         )
 
+    if has_lead is True:
+        lead_session_sq = (
+            db.query(Lead.session_id)
+            .filter(Lead.company_id == company_id, Lead.session_id.isnot(None))
+        )
+        query = query.filter(
+            or_(
+                ChatSession.lead_id.isnot(None),
+                ChatSession.id.in_(lead_session_sq),
+            )
+        )
+
     if search and search.strip():
         term = f"%{search.strip()}%"
         msg_match_sq = (
             db.query(Message.session_id)
             .filter(Message.company_id == company_id, Message.message.ilike(term))
         )
-        lead_match_sq = (
+        lead_session_match_sq = (
             db.query(Lead.session_id)
             .filter(
                 Lead.company_id == company_id,
@@ -156,11 +169,24 @@ def list_conversations(
                 ),
             )
         )
+        lead_id_match_sq = (
+            db.query(Lead.id)
+            .filter(
+                Lead.company_id == company_id,
+                or_(
+                    Lead.name.ilike(term),
+                    Lead.email.ilike(term),
+                    Lead.phone.ilike(term),
+                    Lead.company_name.ilike(term),
+                ),
+            )
+        )
         query = query.filter(
             or_(
                 ChatSession.id.ilike(term),
                 ChatSession.id.in_(msg_match_sq),
-                ChatSession.id.in_(lead_match_sq),
+                ChatSession.id.in_(lead_session_match_sq),
+                ChatSession.lead_id.in_(lead_id_match_sq),
             )
         )
 
@@ -203,22 +229,35 @@ def list_conversations(
         if m.session_id not in last_msg_map:
             last_msg_map[m.session_id] = m
 
-    # Fetch leads linked to these sessions
+    # Fetch leads linked to these sessions (via ChatSession.lead_id or Lead.session_id)
+    direct_lead_ids = [s.lead_id for s, _, _ in rows if s.lead_id]
     page_leads = (
         db.query(Lead)
-        .filter(Lead.company_id == company_id, Lead.session_id.in_(session_ids))
+        .filter(
+            Lead.company_id == company_id,
+            or_(
+                Lead.session_id.in_(session_ids),
+                Lead.id.in_(direct_lead_ids) if direct_lead_ids else False,
+            ),
+        )
         .order_by(Lead.created_at.desc())
         .all()
     )
-    lead_map = {}
+    lead_by_id = {ld.id: ld for ld in page_leads}
+    lead_by_session = {}
     for ld in page_leads:
-        if ld.session_id and ld.session_id not in lead_map:
-            lead_map[ld.session_id] = ld
+        if ld.session_id and ld.session_id not in lead_by_session:
+            lead_by_session[ld.session_id] = ld
 
     results = []
     for session_obj, msg_count, last_activity_at in rows:
         cid = resolved_bot_map.get(session_obj.id)
         last_msg = last_msg_map.get(session_obj.id)
+        matched_lead = (
+            lead_by_id.get(session_obj.lead_id)
+            if session_obj.lead_id
+            else None
+        ) or lead_by_session.get(session_obj.id)
         results.append(
             ConversationSummaryResponse(
                 id=session_obj.id,
@@ -229,7 +268,7 @@ def list_conversations(
                 last_sender=last_msg.sender if last_msg else None,
                 last_activity_at=last_activity_at or session_obj.created_at,
                 created_at=session_obj.created_at,
-                lead=_lead_to_info(lead_map.get(session_obj.id)),
+                lead=_lead_to_info(matched_lead),
             )
         )
 
@@ -261,12 +300,20 @@ def get_conversation_detail(
         bot = db.query(Chatbot.name).filter(Chatbot.id == cid).first()
         chatbot_name = bot[0] if bot else None
 
-    lead = (
-        db.query(Lead)
-        .filter(Lead.company_id == company_id, Lead.session_id == session_id)
-        .order_by(Lead.created_at.desc())
-        .first()
-    )
+    lead = None
+    if session_obj.lead_id:
+        lead = (
+            db.query(Lead)
+            .filter(Lead.id == session_obj.lead_id, Lead.company_id == company_id)
+            .first()
+        )
+    if not lead:
+        lead = (
+            db.query(Lead)
+            .filter(Lead.company_id == company_id, Lead.session_id == session_id)
+            .order_by(Lead.created_at.desc())
+            .first()
+        )
 
     return ConversationDetailResponse(
         id=session_obj.id,
