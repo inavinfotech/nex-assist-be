@@ -295,9 +295,11 @@ class ChatSession(Base):
 
     id = Column(String, primary_key=True)
     company_id = Column(String, ForeignKey("companies.id", ondelete="CASCADE"), index=True, nullable=False)
+    chatbot_id = Column(String, ForeignKey("chatbots.id", ondelete="SET NULL"), index=True, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     messages = relationship("Message", back_populates="session", cascade="all, delete-orphan")
+    chatbot = relationship("Chatbot")
 
 
 class Message(Base):

@@ -27,6 +27,7 @@ from app.routers import (
     admin_leads,
     widget_lead,
     admin_coupons,
+    admin_conversations,
 )
 
 logger = get_logger("nexassist.main")
@@ -68,6 +69,7 @@ _ensure_column("chatbots", "proactive_greeting_delay", "INTEGER DEFAULT 5")
 _ensure_column("chatbots", "auto_open_delay", "INTEGER DEFAULT 0")
 _ensure_column("payment_records", "gst_rate", "INTEGER DEFAULT 18")
 _ensure_column("payment_records", "gst_amount", "INTEGER DEFAULT 0")
+_ensure_column("sessions", "chatbot_id", "VARCHAR")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -133,6 +135,7 @@ app.include_router(admin_knowledge.router)
 app.include_router(admin_leads.router)
 app.include_router(widget_lead.router)
 app.include_router(admin_coupons.router)
+app.include_router(admin_conversations.router)
 
 # CORS
 origins = json.loads(settings.ALLOWED_ORIGINS)

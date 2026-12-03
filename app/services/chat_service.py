@@ -121,7 +121,11 @@ def handle_chat(
 
         if not session:
             session_id = str(uuid.uuid4())
-            master_db.add(ChatSession(id=session_id, company_id=company.id))
+            session = ChatSession(id=session_id, company_id=company.id, chatbot_id=chatbot.id)
+            master_db.add(session)
+            master_db.commit()
+        elif not session.chatbot_id:
+            session.chatbot_id = chatbot.id
             master_db.commit()
 
         history = get_session_messages(master_db, company.id, session_id)
