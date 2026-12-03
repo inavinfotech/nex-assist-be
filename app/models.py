@@ -62,6 +62,7 @@ class Chatbot(Base):
     border_radius = Column(String, default="rounded")  # sharp | rounded | pill
     font_family = Column(String, default="system")  # system | inherit | serif | mono
     show_branding = Column(Boolean, default=True)
+    branding_unlocked = Column(Boolean, default=False)
 
     # Launcher & Proactive Engagement
     launcher_position = Column(String, default="bottom-right")  # bottom-right | bottom-left

@@ -168,6 +168,7 @@ class SettingsUpdateRequest(BaseModel):
     credits_per_url: float = 2.0
     credits_per_faq_convert: float = 1.0
     credits_for_extra_chatbot: float = 50.0
+    credits_for_remove_branding: float = 35.0
 
 
 from app.utils.settings import get_setting, set_setting
@@ -185,6 +186,7 @@ def get_system_settings(
     credits_per_url = float(get_setting(db, "credits_per_url", "2.0"))
     credits_per_faq_convert = float(get_setting(db, "credits_per_faq_convert", "1.0"))
     credits_for_extra_chatbot = float(get_setting(db, "credits_for_extra_chatbot", "50.0"))
+    credits_for_remove_branding = float(get_setting(db, "credits_for_remove_branding", "35.0"))
     
     discounts_json = get_setting(db, "volume_discounts", '[{"threshold": 500, "discount": 10}, {"threshold": 2000, "discount": 20}, {"threshold": 5000, "discount": 25}]')
     try:
@@ -205,7 +207,8 @@ def get_system_settings(
         "credits_per_upload": credits_per_upload,
         "credits_per_url": credits_per_url,
         "credits_per_faq_convert": credits_per_faq_convert,
-        "credits_for_extra_chatbot": credits_for_extra_chatbot
+        "credits_for_extra_chatbot": credits_for_extra_chatbot,
+        "credits_for_remove_branding": credits_for_remove_branding
     }
 
 
@@ -221,7 +224,7 @@ def update_system_settings(
         raise HTTPException(status_code=400, detail="Credits per lead cannot be negative")
     if data.gst_rate < 0 or data.gst_rate > 100:
         raise HTTPException(status_code=400, detail="GST rate must be between 0 and 100")
-    if data.credits_per_upload < 0 or data.credits_per_url < 0 or data.credits_per_faq_convert < 0 or data.credits_for_extra_chatbot < 0:
+    if data.credits_per_upload < 0 or data.credits_per_url < 0 or data.credits_per_faq_convert < 0 or data.credits_for_extra_chatbot < 0 or data.credits_for_remove_branding < 0:
         raise HTTPException(status_code=400, detail="Credit configuration values cannot be negative")
         
     if data.volume_discounts is not None:
@@ -239,6 +242,7 @@ def update_system_settings(
     set_setting(db, "credits_per_url", str(data.credits_per_url))
     set_setting(db, "credits_per_faq_convert", str(data.credits_per_faq_convert))
     set_setting(db, "credits_for_extra_chatbot", str(data.credits_for_extra_chatbot))
+    set_setting(db, "credits_for_remove_branding", str(data.credits_for_remove_branding))
     
     resp_discounts = None
     if data.volume_discounts is not None:
@@ -262,7 +266,8 @@ def update_system_settings(
         "credits_per_upload": data.credits_per_upload,
         "credits_per_url": data.credits_per_url,
         "credits_per_faq_convert": data.credits_per_faq_convert,
-        "credits_for_extra_chatbot": data.credits_for_extra_chatbot
+        "credits_for_extra_chatbot": data.credits_for_extra_chatbot,
+        "credits_for_remove_branding": data.credits_for_remove_branding
     }
 
 

@@ -71,6 +71,7 @@ class ChatbotResponse(BaseModel):
     border_radius: Optional[str] = "rounded"
     font_family: Optional[str] = "system"
     show_branding: Optional[bool] = True
+    branding_unlocked: Optional[bool] = False
     launcher_position: Optional[str] = "bottom-right"
     launcher_style: Optional[str] = "icon"
     launcher_text: Optional[str] = "Chat with us"

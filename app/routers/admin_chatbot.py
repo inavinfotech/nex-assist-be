@@ -32,6 +32,38 @@ def check_company_active(company_id: str, db: Session):
         )
 
 
+def _charge_branding_removal(company: Company, chatbot: Chatbot, db: Session):
+    """Charge once per chatbot to unlock turning off the 'Powered by NexAssist' footer."""
+    if chatbot.branding_unlocked:
+        return
+
+    cost = float(get_setting(db, "credits_for_remove_branding", "35.0"))
+    if cost <= 0:
+        chatbot.branding_unlocked = True
+        return
+
+    if company.credits_balance < cost:
+        cost_label = int(cost) if cost.is_integer() else cost
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=(
+                f"Turning off the 'Powered by NexAssist' footer requires {cost_label} credits, "
+                f"but your balance is insufficient. Please recharge."
+            ),
+        )
+
+    company.credits_balance -= cost
+    chatbot.branding_unlocked = True
+    usage = UsageLog(
+        company_id=company.id,
+        chatbot_id=chatbot.id,
+        session_id=f"remove_branding_{chatbot.id}",
+        messages=cost,
+        response_type="remove_branding",
+    )
+    db.add(usage)
+
+
 # ---------------------------
 # GET /admin/chatbots
 # ---------------------------
@@ -102,7 +134,8 @@ def create_chatbot(
         header_subtitle=payload.header_subtitle,
         border_radius=payload.border_radius,
         font_family=payload.font_family,
-        show_branding=payload.show_branding,
+        show_branding=True if payload.show_branding is None else payload.show_branding,
+        branding_unlocked=False,
         launcher_position=payload.launcher_position,
         launcher_style=payload.launcher_style,
         launcher_text=payload.launcher_text,
@@ -119,6 +152,11 @@ def create_chatbot(
     )
 
     db.add(chatbot)
+    db.flush()
+
+    if chatbot.show_branding is False:
+        _charge_branding_removal(company, chatbot, db)
+
     db.commit()
     db.refresh(chatbot)
     return chatbot
@@ -149,6 +187,10 @@ def update_chatbot(
         raise HTTPException(status_code=404, detail="Chatbot not found")
 
     update_data = payload.model_dump(exclude_unset=True)
+    if update_data.get("show_branding") is False and not chatbot.branding_unlocked:
+        company = db.query(Company).filter(Company.id == company_id).first()
+        _charge_branding_removal(company, chatbot, db)
+
     for field, value in update_data.items():
         setattr(chatbot, field, value)
 

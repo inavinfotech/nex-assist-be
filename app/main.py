@@ -58,6 +58,7 @@ _ensure_column("chatbots", "header_subtitle", "VARCHAR DEFAULT 'Online · Replie
 _ensure_column("chatbots", "border_radius", "VARCHAR DEFAULT 'rounded'")
 _ensure_column("chatbots", "font_family", "VARCHAR DEFAULT 'system'")
 _ensure_column("chatbots", "show_branding", f"BOOLEAN DEFAULT {_bool_default_true}")
+_ensure_column("chatbots", "branding_unlocked", f"BOOLEAN DEFAULT {_bool_default_false}")
 _ensure_column("chatbots", "launcher_position", "VARCHAR DEFAULT 'bottom-right'")
 _ensure_column("chatbots", "launcher_style", "VARCHAR DEFAULT 'icon'")
 _ensure_column("chatbots", "launcher_text", "VARCHAR DEFAULT 'Chat with us'")

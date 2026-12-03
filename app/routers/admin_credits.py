@@ -6,6 +6,7 @@ from app.models import Company
 from app.dependencies.auth import get_current_company
 from app.dependencies.super_admin import get_super_admin
 from app.schemas.credits import CreditsResponse, AddCreditsRequest
+from app.utils.settings import get_setting
 
 router = APIRouter(prefix="/admin/credits", tags=["Admin Credits"])
 
@@ -17,7 +18,11 @@ def get_credits(
     company = db.query(Company).filter(Company.id == company_id).first()
     if not company:
         raise HTTPException(404, "Company not found")
-    return {"credits_balance": company.credits_balance}
+    remove_branding_cost = float(get_setting(db, "credits_for_remove_branding", "35.0"))
+    return {
+        "credits_balance": company.credits_balance,
+        "credits_for_remove_branding": remove_branding_cost,
+    }
 
 @router.post("/add", response_model=CreditsResponse)
 def add_credits(
