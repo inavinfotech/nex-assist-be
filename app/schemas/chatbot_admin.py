@@ -3,9 +3,17 @@ from typing import Optional, Literal
 
 class ChatbotCreateRequest(BaseModel):
     name: Optional[str] = "NexAssist"
-    theme_color: Optional[str] = "#2563eb"
+    theme_color: Optional[str] = "#5b62e6"
+    secondary_color: Optional[str] = "#8f5cf6"
+    theme_mode: Literal["light", "dark", "auto"] = "light"
+    header_style: Literal["solid", "gradient", "minimal"] = "gradient"
     ui_variant: Literal["compact", "expanded"] = "compact"
     icon: Optional[str] = "default"
+    avatar_url: Optional[str] = None
+    header_subtitle: Optional[str] = "Online · Replies instantly"
+    border_radius: Literal["sharp", "rounded", "pill"] = "rounded"
+    font_family: Literal["system", "inherit", "serif", "mono"] = "system"
+    show_branding: Optional[bool] = True
     tone: Literal["professional", "friendly", "minimal"] = "professional"
     welcome_message: Optional[str] = None
     custom_rules: Optional[str] = None
@@ -17,8 +25,16 @@ class ChatbotCreateRequest(BaseModel):
 class ChatbotUpdateRequest(BaseModel):
     name: Optional[str] = None
     theme_color: Optional[str] = None
+    secondary_color: Optional[str] = None
+    theme_mode: Optional[Literal["light", "dark", "auto"]] = None
+    header_style: Optional[Literal["solid", "gradient", "minimal"]] = None
     ui_variant: Optional[Literal["compact", "expanded"]] = None
     icon: Optional[str] = None
+    avatar_url: Optional[str] = None
+    header_subtitle: Optional[str] = None
+    border_radius: Optional[Literal["sharp", "rounded", "pill"]] = None
+    font_family: Optional[Literal["system", "inherit", "serif", "mono"]] = None
+    show_branding: Optional[bool] = None
     tone: Optional[Literal["professional", "friendly", "minimal"]] = None
     welcome_message: Optional[str] = None
     custom_rules: Optional[str] = None
@@ -31,8 +47,16 @@ class ChatbotResponse(BaseModel):
     id: str
     name: str
     theme_color: str
+    secondary_color: Optional[str] = "#8f5cf6"
+    theme_mode: Optional[str] = "light"
+    header_style: Optional[str] = "gradient"
     ui_variant: str
     icon: str
+    avatar_url: Optional[str] = None
+    header_subtitle: Optional[str] = "Online · Replies instantly"
+    border_radius: Optional[str] = "rounded"
+    font_family: Optional[str] = "system"
+    show_branding: Optional[bool] = True
     tone: str
     welcome_message: Optional[str]
     custom_rules: Optional[str]

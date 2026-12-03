@@ -45,10 +45,19 @@ def _ensure_column(table_name: str, column_name: str, ddl_sql: str):
 
 
 _bool_default_false = "0" if settings.DATABASE_URL.startswith("sqlite") else "FALSE"
+_bool_default_true = "1" if settings.DATABASE_URL.startswith("sqlite") else "TRUE"
 _ensure_column("usage_logs", "response_type", "VARCHAR DEFAULT 'standard'")
 _ensure_column("chatbots", "lead_form_enabled", f"BOOLEAN DEFAULT {_bool_default_false}")
 _ensure_column("chatbots", "lead_form_fields", "TEXT DEFAULT '[\"name\",\"email\"]'")
 _ensure_column("chatbots", "lead_form_title", "VARCHAR DEFAULT 'Before we start, tell us about yourself'")
+_ensure_column("chatbots", "secondary_color", "VARCHAR DEFAULT '#8f5cf6'")
+_ensure_column("chatbots", "theme_mode", "VARCHAR DEFAULT 'light'")
+_ensure_column("chatbots", "header_style", "VARCHAR DEFAULT 'gradient'")
+_ensure_column("chatbots", "avatar_url", "VARCHAR")
+_ensure_column("chatbots", "header_subtitle", "VARCHAR DEFAULT 'Online · Replies instantly'")
+_ensure_column("chatbots", "border_radius", "VARCHAR DEFAULT 'rounded'")
+_ensure_column("chatbots", "font_family", "VARCHAR DEFAULT 'system'")
+_ensure_column("chatbots", "show_branding", f"BOOLEAN DEFAULT {_bool_default_true}")
 _ensure_column("payment_records", "gst_rate", "INTEGER DEFAULT 18")
 _ensure_column("payment_records", "gst_amount", "INTEGER DEFAULT 0")
 

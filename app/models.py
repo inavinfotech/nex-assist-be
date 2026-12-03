@@ -51,9 +51,17 @@ class Chatbot(Base):
     name = Column(String, default="NexAssist")
 
     # UI Customization
-    theme_color = Column(String, default="#2563eb")
+    theme_color = Column(String, default="#5b62e6")
+    secondary_color = Column(String, default="#8f5cf6")
+    theme_mode = Column(String, default="light")  # light | dark | auto
+    header_style = Column(String, default="gradient")  # solid | gradient | minimal
     ui_variant = Column(String, default="compact")  # compact | expanded
     icon = Column(String, default="default")
+    avatar_url = Column(String, nullable=True)
+    header_subtitle = Column(String, default="Online · Replies instantly")
+    border_radius = Column(String, default="rounded")  # sharp | rounded | pill
+    font_family = Column(String, default="system")  # system | inherit | serif | mono
+    show_branding = Column(Boolean, default=True)
 
     # Personality
     tone = Column(String, default="professional")  # professional | friendly | minimal
