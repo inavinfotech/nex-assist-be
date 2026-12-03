@@ -63,6 +63,15 @@ class Chatbot(Base):
     font_family = Column(String, default="system")  # system | inherit | serif | mono
     show_branding = Column(Boolean, default=True)
 
+    # Launcher & Proactive Engagement
+    launcher_position = Column(String, default="bottom-right")  # bottom-right | bottom-left
+    launcher_style = Column(String, default="icon")  # icon | pill
+    launcher_text = Column(String, default="Chat with us")
+    proactive_greeting_enabled = Column(Boolean, default=False)
+    proactive_greeting_message = Column(String, default="👋 Need help? Ask us anything!")
+    proactive_greeting_delay = Column(Integer, default=5)
+    auto_open_delay = Column(Integer, default=0)  # 0 = disabled
+
     # Personality
     tone = Column(String, default="professional")  # professional | friendly | minimal
     welcome_message = Column(Text, default="Hi! How can I help you?")

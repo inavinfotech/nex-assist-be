@@ -58,6 +58,13 @@ _ensure_column("chatbots", "header_subtitle", "VARCHAR DEFAULT 'Online · Replie
 _ensure_column("chatbots", "border_radius", "VARCHAR DEFAULT 'rounded'")
 _ensure_column("chatbots", "font_family", "VARCHAR DEFAULT 'system'")
 _ensure_column("chatbots", "show_branding", f"BOOLEAN DEFAULT {_bool_default_true}")
+_ensure_column("chatbots", "launcher_position", "VARCHAR DEFAULT 'bottom-right'")
+_ensure_column("chatbots", "launcher_style", "VARCHAR DEFAULT 'icon'")
+_ensure_column("chatbots", "launcher_text", "VARCHAR DEFAULT 'Chat with us'")
+_ensure_column("chatbots", "proactive_greeting_enabled", f"BOOLEAN DEFAULT {_bool_default_false}")
+_ensure_column("chatbots", "proactive_greeting_message", "VARCHAR DEFAULT '👋 Need help? Ask us anything!'")
+_ensure_column("chatbots", "proactive_greeting_delay", "INTEGER DEFAULT 5")
+_ensure_column("chatbots", "auto_open_delay", "INTEGER DEFAULT 0")
 _ensure_column("payment_records", "gst_rate", "INTEGER DEFAULT 18")
 _ensure_column("payment_records", "gst_amount", "INTEGER DEFAULT 0")
 
